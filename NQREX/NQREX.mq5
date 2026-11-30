@@ -4748,52 +4748,10 @@ bool NQCreateButton(string name,int x,int y,int w,int h,string caption,
    ObjectSetInteger(0,name,OBJPROP_BACK,false);
    ObjectSetInteger(0,name,OBJPROP_SELECTABLE,true);
    ObjectSetInteger(0,name,OBJPROP_HIDDEN,true);
-   ObjectSetInteger(0,name,OBJPROP_ZORDER,100);
+   // Keep every native control above decorative panel objects so its entire
+   // rectangle receives clicks, not only the unobstructed edge.
+   ObjectSetInteger(0,name,OBJPROP_ZORDER,1000);
    return true;
-}
-
-// Keep the pause glyph and caption separate so their different font metrics
-// can never cause them to overlap. The native button remains the click target.
-void NQCreatePauseButtonTypography(int x,int y,int w,int h,int baseFontSize,
-                                   color glyphColor,color captionColor)
-{
-   ObjectDelete(0,"NQ_PauseButtonGlyph");
-   ObjectDelete(0,"NQ_PauseButtonCaption");
-
-   int glyphFontSize=MathMax(9,baseFontSize);
-   int captionFontSize=MathMax(8,baseFontSize);
-   uint glyphWidth=0,glyphHeight=0,captionWidth=0,captionHeight=0;
-
-   if(TextSetFont("Segoe UI Symbol",glyphFontSize,FW_NORMAL))
-      TextGetSize("⏸",glyphWidth,glyphHeight);
-   if(TextSetFont("Tahoma",captionFontSize,FW_NORMAL))
-      TextGetSize("PAUSE",captionWidth,captionHeight);
-
-   if(glyphWidth==0) glyphWidth=(uint)MathMax(8,NQScaleX(8));
-   if(glyphHeight==0) glyphHeight=(uint)MathMax(9,glyphFontSize);
-   if(captionWidth==0) captionWidth=(uint)MathMax(28,captionFontSize*4);
-   if(captionHeight==0) captionHeight=(uint)MathMax(9,captionFontSize);
-
-   int gap=MathMax(4,NQScaleX(5));
-   int groupWidth=(int)glyphWidth+gap+(int)captionWidth;
-   int groupLeft=x+MathMax(2,(w-groupWidth)/2);
-   int glyphY=y+MathMax(0,(h-(int)glyphHeight)/2-1);
-   int captionY=y+MathMax(0,(h-(int)captionHeight)/2);
-
-   NQCreateLabel("NQ_PauseButtonGlyph",groupLeft,glyphY,"⏸",
-                 glyphFontSize,glyphColor,false);
-   ObjectSetString(0,"NQ_PauseButtonGlyph",OBJPROP_FONT,"Segoe UI Symbol");
-   ObjectSetInteger(0,"NQ_PauseButtonGlyph",OBJPROP_ANCHOR,ANCHOR_LEFT_UPPER);
-   ObjectSetInteger(0,"NQ_PauseButtonGlyph",OBJPROP_SELECTABLE,false);
-   // Keep decorative labels below the native button in mouse-event priority.
-   ObjectSetInteger(0,"NQ_PauseButtonGlyph",OBJPROP_ZORDER,99);
-
-   NQCreateLabel("NQ_PauseButtonCaption",groupLeft+(int)glyphWidth+gap,captionY,
-                 "PAUSE",captionFontSize,captionColor,true);
-   ObjectSetString(0,"NQ_PauseButtonCaption",OBJPROP_FONT,"Tahoma");
-   ObjectSetInteger(0,"NQ_PauseButtonCaption",OBJPROP_ANCHOR,ANCHOR_LEFT_UPPER);
-   ObjectSetInteger(0,"NQ_PauseButtonCaption",OBJPROP_SELECTABLE,false);
-   ObjectSetInteger(0,"NQ_PauseButtonCaption",OBJPROP_ZORDER,99);
 }
 
 // Responsive dashboard scaling. Base layout: 420 x 820.
@@ -5238,12 +5196,13 @@ void NQREXUpdateControlHeader()
       status="PAUSED";
       statusColor=NQ_ORANGE;
    }
+   // Keep the pause mark and status in one right-aligned header label.
+   // This avoids a separately positioned glyph drifting away from PAUSED.
+   if(paused)
+      status="||  PAUSED";
    ObjectSetString(0,"NQ_Active",OBJPROP_TEXT,status);
+   ObjectSetString(0,"NQ_Active",OBJPROP_FONT,"Tahoma");
    ObjectSetInteger(0,"NQ_Active",OBJPROP_COLOR,statusColor);
-   int statusFontSize=NQScaleFont(8);
-   int statusTextWidth=(int)MathRound((double)statusFontSize*3.7); // Fallback; glyph helper measures PAUSED precisely.
-   NQUpdatePauseStatusGlyph(paused,10+NQScaleX(420),statusTextWidth,
-                            10+NQScaleY(20),statusColor);
    NQREXPositionHeaderZoomControls();
 }
 
@@ -5404,12 +5363,11 @@ void NQCreatePanel()
    int buttonW=(panelW-2*buttonGap)/3;
    NQCreateButton("NQ_Play",px,btnY,buttonW,buttonH,"▶ PLAY",C'226,255,239',C'34,112,78',C'34,112,78',NQScaleFont(8));
    int pauseButtonX=px+buttonW+buttonGap;
-   int pauseFontSize=NQScaleFont(8);
-   // Empty native-button caption avoids mixing Unicode glyph and Latin text metrics.
-   NQCreateButton("NQ_Pause",pauseButtonX,btnY,buttonW,buttonH,"",
-                  C'255,246,224',C'151,105,35',C'151,105,35',pauseFontSize);
-   NQCreatePauseButtonTypography(pauseButtonX,btnY,buttonW,buttonH,pauseFontSize,
-                                 C'255,246,224',C'255,246,224');
+   // One native button keeps its full hitbox and centers the complete caption.
+   NQCreateButton("NQ_Pause",pauseButtonX,btnY,buttonW,buttonH,"||  PAUSE",
+                  C'255,246,224',C'151,105,35',C'151,105,35',NQScaleFont(8));
+   ObjectDelete(0,"NQ_PauseButtonGlyph");
+   ObjectDelete(0,"NQ_PauseButtonCaption");
    ObjectDelete(0,"NQ_PauseButtonGlyph_Bar1");
    ObjectDelete(0,"NQ_PauseButtonGlyph_Bar2");
    ObjectDelete(0,"NQ_PauseCaption");
