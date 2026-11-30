@@ -4785,14 +4785,15 @@ void NQCreatePauseButtonTypography(int x,int y,int w,int h,int baseFontSize,
    ObjectSetString(0,"NQ_PauseButtonGlyph",OBJPROP_FONT,"Segoe UI Symbol");
    ObjectSetInteger(0,"NQ_PauseButtonGlyph",OBJPROP_ANCHOR,ANCHOR_LEFT_UPPER);
    ObjectSetInteger(0,"NQ_PauseButtonGlyph",OBJPROP_SELECTABLE,false);
-   ObjectSetInteger(0,"NQ_PauseButtonGlyph",OBJPROP_ZORDER,101);
+   // Keep decorative labels below the native button in mouse-event priority.
+   ObjectSetInteger(0,"NQ_PauseButtonGlyph",OBJPROP_ZORDER,99);
 
    NQCreateLabel("NQ_PauseButtonCaption",groupLeft+(int)glyphWidth+gap,captionY,
                  "PAUSE",captionFontSize,captionColor,true);
    ObjectSetString(0,"NQ_PauseButtonCaption",OBJPROP_FONT,"Tahoma");
    ObjectSetInteger(0,"NQ_PauseButtonCaption",OBJPROP_ANCHOR,ANCHOR_LEFT_UPPER);
    ObjectSetInteger(0,"NQ_PauseButtonCaption",OBJPROP_SELECTABLE,false);
-   ObjectSetInteger(0,"NQ_PauseButtonCaption",OBJPROP_ZORDER,101);
+   ObjectSetInteger(0,"NQ_PauseButtonCaption",OBJPROP_ZORDER,99);
 }
 
 // Responsive dashboard scaling. Base layout: 420 x 820.
