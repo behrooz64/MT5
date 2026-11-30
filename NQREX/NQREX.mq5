@@ -4703,6 +4703,55 @@ int NQScaleFont(int value)
    return (int)MathMax(6,MathRound((double)value*scale));
 }
 
+void NQCreatePauseGlyph(string prefix,int x,int centerY,int barWidth,
+                        int barHeight,int gap,color glyphColor)
+{
+   int top=centerY-barHeight/2;
+   NQCreateRect(prefix+"_Bar1",x,top,barWidth,barHeight,glyphColor,glyphColor);
+   NQCreateRect(prefix+"_Bar2",x+barWidth+gap,top,barWidth,barHeight,glyphColor,glyphColor);
+}
+
+void NQCreatePauseButtonContent(int x,int y,int w,int h,int fontSize,color glyphColor)
+{
+   int barWidth=MathMax(2,NQScaleX(2));
+   int gap=MathMax(2,NQScaleX(3));
+   int textGap=MathMax(3,NQScaleX(4));
+   int barHeight=MathMax(7,(int)MathRound((double)h*0.42));
+   int textWidth=(int)MathRound((double)fontSize*3.35);
+   int glyphWidth=2*barWidth+gap;
+   int groupWidth=glyphWidth+textGap+textWidth;
+   int groupLeft=x+(w-groupWidth)/2;
+   int centerY=y+h/2;
+
+   NQCreatePauseGlyph("NQ_PauseButtonGlyph",groupLeft,centerY,
+                      barWidth,barHeight,gap,glyphColor);
+   int textCenterX=groupLeft+glyphWidth+textGap+textWidth/2;
+   NQCreateLabel("NQ_PauseCaption",textCenterX,centerY,"PAUSE",
+                 fontSize,glyphColor,true);
+   ObjectSetInteger(0,"NQ_PauseCaption",OBJPROP_ANCHOR,ANCHOR_CENTER);
+}
+
+void NQUpdatePauseStatusGlyph(bool visible,int rightEdge,int textWidth,
+                              int y,int fontSize,color glyphColor)
+{
+   if(!visible)
+   {
+      ObjectDelete(0,"NQ_StatusPauseGlyph_Bar1");
+      ObjectDelete(0,"NQ_StatusPauseGlyph_Bar2");
+      return;
+   }
+
+   int barWidth=MathMax(2,NQScaleX(2));
+   int gap=MathMax(2,NQScaleX(2));
+   int textGap=MathMax(3,NQScaleX(3));
+   int barHeight=MathMax(6,NQScaleY(8));
+   int glyphWidth=2*barWidth+gap;
+   int glyphLeft=rightEdge-textWidth-textGap-glyphWidth;
+   int centerY=y+MathMax(4,NQScaleY(6));
+   NQCreatePauseGlyph("NQ_StatusPauseGlyph",glyphLeft,centerY,
+                      barWidth,barHeight,gap,glyphColor);
+}
+
 // Aggregate all closed account positions from the available MT5 deal history.
 // Partial closes are grouped by DEAL_POSITION_ID and counted as one trade.
 struct NQAccountPositionStat
@@ -5001,13 +5050,18 @@ void NQREXUpdateControlHeader()
       status="● LOCKED";
       statusColor=NQ_RED;
    }
-   else if(state==NQREX_MANUAL_PAUSE || state==NQREX_DAILY_PROFIT_PAUSE || outsideTradingHours)
+   bool paused=(state==NQREX_MANUAL_PAUSE || state==NQREX_DAILY_PROFIT_PAUSE || outsideTradingHours);
+   if(paused)
    {
-      status="⏸ PAUSED";
+      status="PAUSED";
       statusColor=NQ_ORANGE;
    }
    ObjectSetString(0,"NQ_Active",OBJPROP_TEXT,status);
    ObjectSetInteger(0,"NQ_Active",OBJPROP_COLOR,statusColor);
+   int statusFontSize=NQScaleFont(8);
+   int statusTextWidth=(int)MathRound((double)statusFontSize*3.35);
+   NQUpdatePauseStatusGlyph(paused,10+NQScaleX(420),statusTextWidth,
+                            10+NQScaleY(20),statusFontSize,statusColor);
    NQREXPositionHeaderZoomControls();
 }
 
@@ -5167,7 +5221,11 @@ void NQCreatePanel()
    int buttonGap=NQScaleX(6), buttonH=NQScaleY(28);
    int buttonW=(panelW-2*buttonGap)/3;
    NQCreateButton("NQ_Play",px,btnY,buttonW,buttonH,"▶ PLAY",C'226,255,239',C'34,112,78',C'34,112,78',NQScaleFont(8));
-   NQCreateButton("NQ_Pause",px+buttonW+buttonGap,btnY,buttonW,buttonH,"⏸ PAUSE",C'255,246,224',C'151,105,35',C'151,105,35',NQScaleFont(8));
+   int pauseButtonX=px+buttonW+buttonGap;
+   int pauseFontSize=NQScaleFont(8);
+   NQCreateButton("NQ_Pause",pauseButtonX,btnY,buttonW,buttonH,"",C'255,246,224',C'151,105,35',C'151,105,35',pauseFontSize);
+   NQCreatePauseButtonContent(pauseButtonX,btnY,buttonW,buttonH,
+                              pauseFontSize,C'255,246,224');
    NQCreateButton("NQ_CloseAll",px+2*(buttonW+buttonGap),btnY,panelW-2*(buttonW+buttonGap),buttonH,"CLOSE ALL",C'255,232,236',C'142,47,62',C'142,47,62',NQScaleFont(8));
 
    int captionY = btnY + NQScaleY(34);
