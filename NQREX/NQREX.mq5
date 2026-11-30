@@ -4766,7 +4766,7 @@ void NQCreatePauseButtonTypography(int x,int y,int w,int h,int baseFontSize,
 
    if(TextSetFont("Segoe UI Symbol",glyphFontSize,FW_NORMAL))
       TextGetSize("⏸",glyphWidth,glyphHeight);
-   if(TextSetFont("Tahoma",captionFontSize,FW_BOLD))
+   if(TextSetFont("Tahoma",captionFontSize,FW_NORMAL))
       TextGetSize("PAUSE",captionWidth,captionHeight);
 
    if(glyphWidth==0) glyphWidth=(uint)MathMax(8,NQScaleX(8));
