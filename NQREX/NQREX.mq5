@@ -5003,7 +5003,7 @@ void NQREXUpdateControlHeader()
    }
    else if(state==NQREX_MANUAL_PAUSE || state==NQREX_DAILY_PROFIT_PAUSE || outsideTradingHours)
    {
-      status="Ⅱ PAUSED";
+      status="⏸ PAUSED";
       statusColor=NQ_ORANGE;
    }
    ObjectSetString(0,"NQ_Active",OBJPROP_TEXT,status);
@@ -5167,7 +5167,7 @@ void NQCreatePanel()
    int buttonGap=NQScaleX(6), buttonH=NQScaleY(28);
    int buttonW=(panelW-2*buttonGap)/3;
    NQCreateButton("NQ_Play",px,btnY,buttonW,buttonH,"▶ PLAY",C'226,255,239',C'34,112,78',C'34,112,78',NQScaleFont(8));
-   NQCreateButton("NQ_Pause",px+buttonW+buttonGap,btnY,buttonW,buttonH,"Ⅱ PAUSE",C'255,246,224',C'151,105,35',C'151,105,35',NQScaleFont(8));
+   NQCreateButton("NQ_Pause",px+buttonW+buttonGap,btnY,buttonW,buttonH,"⏸ PAUSE",C'255,246,224',C'151,105,35',C'151,105,35',NQScaleFont(8));
    NQCreateButton("NQ_CloseAll",px+2*(buttonW+buttonGap),btnY,panelW-2*(buttonW+buttonGap),buttonH,"CLOSE ALL",C'255,232,236',C'142,47,62',C'142,47,62',NQScaleFont(8));
 
    int captionY = btnY + NQScaleY(34);
