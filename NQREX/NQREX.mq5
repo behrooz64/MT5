@@ -4849,8 +4849,29 @@ void NQUpdatePauseStatusGlyph(bool visible,int rightEdge,int textWidth,
    }
 
    int textGap=MathMax(3,NQScaleX(3));
+
+   // Measure the exact PAUSED caption with the same font and size used by NQ_Active.
+   // A fixed character-width estimate can place the glyph over the word on some DPI settings.
+   int measuredTextWidth=textWidth;
+   int statusFontSize=NQScaleFont(8);
+   if(TextSetFont("Tahoma",statusFontSize,0))
+   {
+      uint actualTextWidth=0,actualTextHeight=0;
+      if(TextGetSize("PAUSED",actualTextWidth,actualTextHeight) && actualTextWidth>0)
+         measuredTextWidth=(int)actualTextWidth;
+   }
+
+   // Measure the pause glyph in its own font instead of assuming a fixed width.
+   int glyphFontSize=NQScaleFont(9);
    int glyphWidth=MathMax(6,NQScaleX(8));
-   int glyphLeft=rightEdge-textWidth-textGap-glyphWidth;
+   if(TextSetFont("Segoe UI Symbol",glyphFontSize,0))
+   {
+      uint actualGlyphWidth=0,actualGlyphHeight=0;
+      if(TextGetSize("Ⅱ",actualGlyphWidth,actualGlyphHeight) && actualGlyphWidth>0)
+         glyphWidth=(int)actualGlyphWidth;
+   }
+
+   int glyphLeft=rightEdge-measuredTextWidth-textGap-glyphWidth;
    if(ObjectFind(0,"NQ_StatusPauseGlyph")<0)
       NQCreateLabel("NQ_StatusPauseGlyph",glyphLeft,y,"Ⅱ",
                     NQScaleFont(9),glyphColor,true);
@@ -5173,7 +5194,7 @@ void NQREXUpdateControlHeader()
    ObjectSetString(0,"NQ_Active",OBJPROP_TEXT,status);
    ObjectSetInteger(0,"NQ_Active",OBJPROP_COLOR,statusColor);
    int statusFontSize=NQScaleFont(8);
-   int statusTextWidth=(int)MathRound((double)statusFontSize*3.7);
+   int statusTextWidth=(int)MathRound((double)statusFontSize*3.7); // Fallback; glyph helper measures PAUSED precisely.
    NQUpdatePauseStatusGlyph(paused,10+NQScaleX(420),statusTextWidth,
                             10+NQScaleY(20),statusColor);
    NQREXPositionHeaderZoomControls();
