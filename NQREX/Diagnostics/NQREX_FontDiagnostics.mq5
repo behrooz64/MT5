@@ -40,7 +40,6 @@ void OnStart()
    double dpiScale=(double)dpi/96.0;
    dpiScale=MathMax(0.75,MathMin(2.0,dpiScale));
 
-   const double zoom=(double)InpDefaultPanelZoomPercent/100.0;
    double referenceWidth=420.0*1.10*dpiScale;
    double referenceHeight=820.0*1.10*dpiScale;
    double widthFit=(double)MathMax(1,(int)chartWidth-20)/referenceWidth;
@@ -48,12 +47,20 @@ void OnStart()
    double autoScale=MathMin(1.0,MathMin(widthFit,heightFit));
    autoScale=MathMax(0.35,autoScale);
 
+   int panelWidth=0;
+   if(ObjectFind(0,"NQ_Main")>=0)
+      panelWidth=(int)ObjectGetInteger(0,"NQ_Main",OBJPROP_XSIZE);
+   double zoom=panelWidth>0
+      ? (double)panelWidth/(420.0*dpiScale*autoScale)
+      : (double)InpDefaultPanelZoomPercent/100.0;
+
    Print("========== NQREX FONT DIAGNOSTICS BEGIN ==========");
    PrintFormat("ENV terminal_build=%d screen_dpi=%d chart_width_px=%d chart_height_px=%d width_read_ok=%s height_read_ok=%s",
                (int)build,(int)dpi,(int)chartWidth,(int)chartHeight,
                widthOk?"true":"false",heightOk?"true":"false");
-   PrintFormat("CALCULATED dpi_scale=%.4f auto_scale=%.4f assumed_zoom=%.4f combined_scale=%.4f",
-               dpiScale,autoScale,zoom,dpiScale*autoScale*zoom);
+   PrintFormat("CALCULATED dpi_scale=%.4f auto_scale=%.4f panel_zoom=%.4f zoom_source=%s panel_width_px=%d combined_scale=%.4f",
+               dpiScale,autoScale,zoom,panelWidth>0?"inferred_from_NQ_Main":"input_fallback",
+               panelWidth,dpiScale*autoScale*zoom);
 
    for(int baseSize=5;baseSize<=9;baseSize++)
    {
