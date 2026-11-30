@@ -207,7 +207,7 @@ tipigestione GridManagement = LotsSum;//Grid Management  // in
 
 double CoefficientGridManagement = 1;//Coefficient Grid Management  // in
 
-int MinDistanzaPiramide = 50;//Min Distance (for the grid orders)    // in
+input int GridStepPoints = 500;// Grid Distance (Points)
 double MinDistanceMultiplier = 1;   //Min Distance Multiplier (multiply Min Distance for each order) // in
 bool OneTradeBarGrid = true;//One Trade Bar Grid (if true, open max one trade for bar)   // in
 
@@ -647,7 +647,7 @@ void OnChartEvent(const int id,
    if(id == CHARTEVENT_OBJECT_CLICK && sparam == "NQ_ZoomIn")
    {
       ObjectSetInteger(0,"NQ_ZoomIn",OBJPROP_STATE,false);
-      NQPanelZoom=MathMin(1.50,NQPanelZoom+0.10);
+      NQPanelZoom=MathMin(1.50,NQPanelZoom+0.05);
       NQPanelAutoScale=NQCalculateAutoScale();
       NQPanelForceRefresh=true;
       NQCreatePanel();
@@ -658,7 +658,7 @@ void OnChartEvent(const int id,
    if(id == CHARTEVENT_OBJECT_CLICK && sparam == "NQ_ZoomOut")
    {
       ObjectSetInteger(0,"NQ_ZoomOut",OBJPROP_STATE,false);
-      NQPanelZoom=MathMax(0.80,NQPanelZoom-0.10);
+      NQPanelZoom=MathMax(0.35,NQPanelZoom-0.05);
       NQPanelAutoScale=NQCalculateAutoScale();
       NQPanelForceRefresh=true;
       NQCreatePanel();
@@ -1854,7 +1854,7 @@ void KiaXAMLogCloseDiagnostic(string reason, string side, double referencePrice,
       DoubleToString(_Point,8),DoubleToString(SymbolInfoDouble(_Symbol,SYMBOL_TRADE_TICK_SIZE),8),
       IntegerToString(count),DoubleToString(totalLots,2),DoubleToString(floatingProfit,2),
       AccountInfoString(ACCOUNT_CURRENCY),(OnlyEndOfBar ? "true" : "false"),IntegerToString((int)CloseMode),
-      IntegerToString(TakeTarget),IntegerToString(MinDistanzaPiramide));
+      IntegerToString(TakeTarget),IntegerToString(GridStepPoints));
    FileFlush(h);
    FileClose(h);
 }
@@ -2166,11 +2166,11 @@ void KiaXAMUpdateCycleObserver()
          KiaXAMCycleMaxFloatingProfit = floating;
          KiaXAMCycleMaxFloatingLoss = floating;
          KiaXAMCycleStartTakeTarget = TakeTarget;
-         KiaXAMCycleStartGridPoints = MinDistanzaPiramide;
+         KiaXAMCycleStartGridPoints = GridStepPoints;
          Kia64AppendCsvRow(KIAXAM_CYCLE_LOG_FILE, "CYCLE_STARTED",
             "start_time="+TimeToString(now,TIME_DATE|TIME_SECONDS)+
             "; target_points="+IntegerToString(TakeTarget)+
-            "; grid_distance_points="+IntegerToString(MinDistanzaPiramide)+
+            "; grid_distance_points="+IntegerToString(GridStepPoints)+
             "; positions="+IntegerToString(positions)+
             "; lots="+DoubleToString(lots,2)+
             "; floating_pl="+DoubleToString(floating,2)+
@@ -3050,7 +3050,7 @@ double MinimalDistance = 0;
 if ( MinDistanceOnAtr )
 MinimalDistance = AtrMultiplier*iatr(_Symbol,DistanceAtrTimeframe,DistanceAtrPeriod,1);
 else
-MinimalDistance = NQREXSelectedTargetPoints()*_Point;
+MinimalDistance = GridStepPoints*_Point;
 
    for(int i=1;i<NumOrdini;i++)
      {
@@ -4667,8 +4667,7 @@ bool NQCreateLabel(string name,int x,int y,string value,int size,color clr,bool 
        StringFind(name,"NQ_AccountWinsValue")==0 ||
        StringFind(name,"NQ_AccountLossesValue")==0 ||
        StringFind(name,"NQ_ProfitBarValue")==0);
-   string labelFont=(numericValueLabel && bold) ? "Consolas Bold" :
-                    (bold ? "Tahoma Bold" : "Tahoma");
+   string labelFont=(numericValueLabel && bold) ? "Consolas" : "Tahoma";
    int readableFontSize=size;
    if(numericValueLabel)
       readableFontSize+=(StringFind(name,"NQ_Account")==0 ? 1 : 2);
@@ -4705,7 +4704,7 @@ bool NQCreateButton(string name,int x,int y,int w,int h,string caption,
    ObjectSetInteger(0,name,OBJPROP_XSIZE,w);
    ObjectSetInteger(0,name,OBJPROP_YSIZE,h);
    ObjectSetString(0,name,OBJPROP_TEXT,caption);
-   ObjectSetString(0,name,OBJPROP_FONT,"Tahoma Bold");
+   ObjectSetString(0,name,OBJPROP_FONT,"Tahoma");
    ObjectSetInteger(0,name,OBJPROP_FONTSIZE,size);
    ObjectSetInteger(0,name,OBJPROP_COLOR,textColor);
    ObjectSetInteger(0,name,OBJPROP_BGCOLOR,backColor);
@@ -4736,21 +4735,16 @@ int NQScaleY(int value)
 
 int NQScaleFont(int value)
 {
-   // Keep small labels readable, following the Kia64v4 font scaling approach.
-   int readableBase=value;
-   if(value<=6) readableBase=8;
-   else if(value<=7) readableBase=9;
-   else if(value<=8) readableBase=10;
-   else if(value<=9) readableBase=11;
-   else readableBase=12;
-
+   // Let zoom and environment scaling reduce fonts, with a small legibility floor.
+   int readableBase=MathMax(6,value);
    double scale=MathMin(NQPanelScaleX,NQPanelScaleY*NQPanelZoom);
-   int minReadableSize=(NQPanelAutoScale<0.75 ? 7 : 8);
-   return (int)MathMax(minReadableSize,MathRound((double)readableBase*scale));
+   return (int)MathMax(5,MathRound((double)readableBase*scale));
 }
 
 double NQCalculateAutoScale()
 {
+   // MT5 chart object coordinates are pixel-based. Do not multiply by Windows DPI
+   // again, or remote/high-DPI desktops can render the panel oversized.
    int dpi=(int)TerminalInfoInteger(TERMINAL_SCREEN_DPI);
    if(dpi<=0) dpi=96;
 
@@ -4760,11 +4754,13 @@ double NQCalculateAutoScale()
    if(!ChartGetInteger(0,CHART_HEIGHT_IN_PIXELS,0,chartHeight) || chartHeight<=0)
       chartHeight=840;
 
-   double dpiScale=(double)dpi/96.0;
-   double widthFit=(double)MathMax(1,(int)chartWidth-20)/(420.0*NQPanelZoom);
-   double heightFit=(double)MathMax(1,(int)chartHeight-20)/(820.0*NQPanelZoom);
-   double scale=MathMin(dpiScale,MathMin(widthFit,heightFit));
-   scale=MathMax(0.55,MathMin(1.50,scale));
+   // Keep this scale independent of the current zoom. If it depended on zoom,
+   // it would grow as the user zoomed out and cancel the requested size reduction.
+   const double referenceZoom=1.10;
+   double widthFit=(double)MathMax(1,(int)chartWidth-20)/(420.0*referenceZoom);
+   double heightFit=(double)MathMax(1,(int)chartHeight-20)/(820.0*referenceZoom);
+   double scale=MathMin(1.0,MathMin(widthFit,heightFit));
+   scale=MathMax(0.35,scale);
 
    NQPanelLastDPI=dpi;
    NQPanelLastChartWidth=(int)chartWidth;
@@ -5157,7 +5153,7 @@ void NQCreatePanel()
 
    // Header
    NQCreateLabel("NQ_Brand",px+NQScaleX(20),py+NQScaleY(20),"NQ REX",NQScaleFont(10),NQ_PURPLE,true);
-    ObjectSetString(0,"NQ_Brand",OBJPROP_FONT,"Montserrat Black");
+    ObjectSetString(0,"NQ_Brand",OBJPROP_FONT,"Tahoma");
    NQCreateButton("NQ_ZoomIn",px+NQScaleX(300),py+NQScaleY(13),NQScaleX(24),NQScaleY(20),"+",NQ_TEXT,C'48,43,62',C'104,88,133',NQScaleFont(8));
    NQCreateButton("NQ_ZoomOut",px+NQScaleX(330),py+NQScaleY(13),NQScaleX(24),NQScaleY(20),"-",NQ_TEXT,C'48,43,62',C'104,88,133',NQScaleFont(8));
    NQCreateRightLabel("NQ_Active",px+NQScaleX(420),py+NQScaleY(20),"● ACTIVE",NQScaleFont(8),NQ_GREEN,true);
