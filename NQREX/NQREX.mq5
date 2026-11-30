@@ -4703,12 +4703,27 @@ int NQScaleFont(int value)
    return (int)MathMax(6,MathRound((double)value*scale));
 }
 
+void NQSetPauseGlyphBar(string name,int x,int y,int width,int height,color glyphColor)
+{
+   if(ObjectFind(0,name)<0)
+   {
+      NQCreateRect(name,x,y,width,height,glyphColor,glyphColor);
+      return;
+   }
+   ObjectSetInteger(0,name,OBJPROP_XDISTANCE,x);
+   ObjectSetInteger(0,name,OBJPROP_YDISTANCE,y);
+   ObjectSetInteger(0,name,OBJPROP_XSIZE,width);
+   ObjectSetInteger(0,name,OBJPROP_YSIZE,height);
+   ObjectSetInteger(0,name,OBJPROP_BGCOLOR,glyphColor);
+   ObjectSetInteger(0,name,OBJPROP_COLOR,glyphColor);
+}
+
 void NQCreatePauseGlyph(string prefix,int x,int centerY,int barWidth,
                         int barHeight,int gap,color glyphColor)
 {
    int top=centerY-barHeight/2;
-   NQCreateRect(prefix+"_Bar1",x,top,barWidth,barHeight,glyphColor,glyphColor);
-   NQCreateRect(prefix+"_Bar2",x+barWidth+gap,top,barWidth,barHeight,glyphColor,glyphColor);
+   NQSetPauseGlyphBar(prefix+"_Bar1",x,top,barWidth,barHeight,glyphColor);
+   NQSetPauseGlyphBar(prefix+"_Bar2",x+barWidth+gap,top,barWidth,barHeight,glyphColor);
 }
 
 void NQCreatePauseButtonContent(int x,int y,int w,int h,int fontSize,color glyphColor)
@@ -4732,7 +4747,7 @@ void NQCreatePauseButtonContent(int x,int y,int w,int h,int fontSize,color glyph
 }
 
 void NQUpdatePauseStatusGlyph(bool visible,int rightEdge,int textWidth,
-                              int y,int fontSize,color glyphColor)
+                              int y,color glyphColor)
 {
    if(!visible)
    {
@@ -5059,9 +5074,9 @@ void NQREXUpdateControlHeader()
    ObjectSetString(0,"NQ_Active",OBJPROP_TEXT,status);
    ObjectSetInteger(0,"NQ_Active",OBJPROP_COLOR,statusColor);
    int statusFontSize=NQScaleFont(8);
-   int statusTextWidth=(int)MathRound((double)statusFontSize*3.35);
+   int statusTextWidth=(int)MathRound((double)statusFontSize*3.7);
    NQUpdatePauseStatusGlyph(paused,10+NQScaleX(420),statusTextWidth,
-                            10+NQScaleY(20),statusFontSize,statusColor);
+                            10+NQScaleY(20),statusColor);
    NQREXPositionHeaderZoomControls();
 }
 
