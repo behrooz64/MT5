@@ -4768,10 +4768,10 @@ int NQScaleY(int value)
 
 int NQScaleFont(int value)
 {
-   // Font size follows physical DPI and the user's zoom, not chart-fit compression.
-   // Keep a practical pixel floor so a narrow chart cannot make text unreadable.
+   // Use exactly the same environment and zoom factors as the panel geometry.
+   // This prevents large fonts from overflowing a panel compressed to fit the chart.
    int readableBase=MathMax(7,value);
-   double scale=NQPanelDpiScale*NQPanelZoom;
+   double scale=NQPanelDpiScale*NQPanelAutoScale*NQPanelZoom;
    return (int)MathMax(7,MathRound((double)readableBase*scale));
 }
 
