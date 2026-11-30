@@ -15,8 +15,12 @@ input string AllowedBroker = "AMarkets"; // Allowed broker name fragment; suppor
 CTrade m_trade;
 bool NQLicenseOK = false;
 
-// Dashboard zoom: start slightly enlarged by default.
+// Dashboard zoom and responsive layout state.
 double NQPanelZoom = 1.10;
+double NQPanelAutoScale = 1.0;
+int NQPanelLastDPI = 0;
+int NQPanelLastChartWidth = 0;
+int NQPanelLastChartHeight = 0;
 bool NQPanelForceRefresh = false;
 
 
@@ -535,6 +539,7 @@ KiaXAMLogSymbolSpecs();
 
 
 
+NQPanelAutoScale=NQCalculateAutoScale();
 CommentoInit();
 
 
@@ -570,6 +575,8 @@ TakeTargetSell = TakeTarget;
 
 
 
+// Start the responsive panel watcher only after successful initialization.
+   EventSetTimer(2);
 //---
    return(INIT_SUCCEEDED);
   }
@@ -586,12 +593,17 @@ void OnChartEvent(const int id,
                   const double &dparam,
                   const string &sparam)
 {
-   // Restore M1 if the user manually changes the chart timeframe.
-   if(id == CHARTEVENT_CHART_CHANGE && _Period != PERIOD_M1)
+   if(id == CHARTEVENT_CHART_CHANGE)
    {
-      ResetLastError();
-      if(!ChartSetSymbolPeriod(0,_Symbol,PERIOD_M1))
-         Print("NQ REX: failed to restore M1 timeframe. Error: ",GetLastError());
+      // Keep the existing M1 restriction, then adapt the dashboard to chart changes.
+      if(_Period != PERIOD_M1)
+      {
+         ResetLastError();
+         if(!ChartSetSymbolPeriod(0,_Symbol,PERIOD_M1))
+            Print("NQ REX: failed to restore M1 timeframe. Error: ",GetLastError());
+         return;
+      }
+      NQRefreshAutoLayout();
       return;
    }
 
@@ -636,6 +648,7 @@ void OnChartEvent(const int id,
    {
       ObjectSetInteger(0,"NQ_ZoomIn",OBJPROP_STATE,false);
       NQPanelZoom=MathMin(1.50,NQPanelZoom+0.10);
+      NQPanelAutoScale=NQCalculateAutoScale();
       NQPanelForceRefresh=true;
       NQCreatePanel();
       NQUpdatePanel();
@@ -646,6 +659,7 @@ void OnChartEvent(const int id,
    {
       ObjectSetInteger(0,"NQ_ZoomOut",OBJPROP_STATE,false);
       NQPanelZoom=MathMax(0.80,NQPanelZoom-0.10);
+      NQPanelAutoScale=NQCalculateAutoScale();
       NQPanelForceRefresh=true;
       NQCreatePanel();
       NQUpdatePanel();
@@ -695,11 +709,18 @@ void OnChartEvent(const int id,
 
 
 
+// Re-check DPI and chart dimensions even when no new market tick arrives.
+void OnTimer()
+{
+   NQRefreshAutoLayout();
+}
+
 //+------------------------------------------------------------------+
 //| Expert deinitialization function                                 |
 //+------------------------------------------------------------------+
 void OnDeinit(const int reason)
   {
+EventKillTimer();
 ObjectsDeleteAll(0,-1,OBJ_BUTTON);
 ObjectsDeleteAll(0,-1,OBJ_LABEL);
 ObjectsDeleteAll(0,-1,OBJ_EDIT);
@@ -4634,8 +4655,25 @@ bool NQCreateLabel(string name,int x,int y,string value,int size,color clr,bool 
    ObjectSetInteger(0,name,OBJPROP_XDISTANCE,x);
    ObjectSetInteger(0,name,OBJPROP_YDISTANCE,y);
    ObjectSetString(0,name,OBJPROP_TEXT,value);
-   ObjectSetString(0,name,OBJPROP_FONT,bold?"Segoe UI Semibold":"Segoe UI");
-   ObjectSetInteger(0,name,OBJPROP_FONTSIZE,size);
+   bool numericValueLabel =
+      (StringFind(name,"NQ_Value")==0 ||
+       StringFind(name,"NQ_PerfValue")==0 ||
+       StringFind(name,"NQ_RiskMoneyValue")==0 ||
+       StringFind(name,"NQ_RiskPercentValue")==0 ||
+       StringFind(name,"NQ_AccountTradesValue")==0 ||
+       StringFind(name,"NQ_AccountNetValue")==0 ||
+       StringFind(name,"NQ_AccountWinRateValue")==0 ||
+       StringFind(name,"NQ_AccountFactorValue")==0 ||
+       StringFind(name,"NQ_AccountWinsValue")==0 ||
+       StringFind(name,"NQ_AccountLossesValue")==0 ||
+       StringFind(name,"NQ_ProfitBarValue")==0);
+   string labelFont=(numericValueLabel && bold) ? "Consolas Bold" :
+                    (bold ? "Tahoma Bold" : "Tahoma");
+   int readableFontSize=size;
+   if(numericValueLabel)
+      readableFontSize+=(StringFind(name,"NQ_Account")==0 ? 1 : 2);
+   ObjectSetString(0,name,OBJPROP_FONT,labelFont);
+   ObjectSetInteger(0,name,OBJPROP_FONTSIZE,readableFontSize);
    ObjectSetInteger(0,name,OBJPROP_COLOR,clr);
    ObjectSetInteger(0,name,OBJPROP_SELECTABLE,false);
    ObjectSetInteger(0,name,OBJPROP_HIDDEN,true);
@@ -4667,7 +4705,7 @@ bool NQCreateButton(string name,int x,int y,int w,int h,string caption,
    ObjectSetInteger(0,name,OBJPROP_XSIZE,w);
    ObjectSetInteger(0,name,OBJPROP_YSIZE,h);
    ObjectSetString(0,name,OBJPROP_TEXT,caption);
-   ObjectSetString(0,name,OBJPROP_FONT,"Segoe UI Semibold");
+   ObjectSetString(0,name,OBJPROP_FONT,"Tahoma Bold");
    ObjectSetInteger(0,name,OBJPROP_FONTSIZE,size);
    ObjectSetInteger(0,name,OBJPROP_COLOR,textColor);
    ObjectSetInteger(0,name,OBJPROP_BGCOLOR,backColor);
@@ -4681,7 +4719,7 @@ bool NQCreateButton(string name,int x,int y,int w,int h,string caption,
    return true;
 }
 
-// Responsive dashboard scaling. Base layout: 440 x 382.
+// Responsive dashboard scaling. Base layout: 420 x 820.
 double NQPanelScaleX=1.0;
 double NQPanelScaleY=1.0;
 
@@ -4698,9 +4736,66 @@ int NQScaleY(int value)
 
 int NQScaleFont(int value)
 {
-   // Match the effective horizontal and vertical scales without double-zooming X.
+   // Keep small labels readable, following the Kia64v4 font scaling approach.
+   int readableBase=value;
+   if(value<=6) readableBase=8;
+   else if(value<=7) readableBase=9;
+   else if(value<=8) readableBase=10;
+   else if(value<=9) readableBase=11;
+   else readableBase=12;
+
    double scale=MathMin(NQPanelScaleX,NQPanelScaleY*NQPanelZoom);
-   return (int)MathMax(6,MathRound((double)value*scale));
+   int minReadableSize=(NQPanelAutoScale<0.75 ? 7 : 8);
+   return (int)MathMax(minReadableSize,MathRound((double)readableBase*scale));
+}
+
+double NQCalculateAutoScale()
+{
+   int dpi=(int)TerminalInfoInteger(TERMINAL_SCREEN_DPI);
+   if(dpi<=0) dpi=96;
+
+   long chartWidth=0,chartHeight=0;
+   if(!ChartGetInteger(0,CHART_WIDTH_IN_PIXELS,0,chartWidth) || chartWidth<=0)
+      chartWidth=440;
+   if(!ChartGetInteger(0,CHART_HEIGHT_IN_PIXELS,0,chartHeight) || chartHeight<=0)
+      chartHeight=840;
+
+   double dpiScale=(double)dpi/96.0;
+   double widthFit=(double)MathMax(1,(int)chartWidth-20)/(420.0*NQPanelZoom);
+   double heightFit=(double)MathMax(1,(int)chartHeight-20)/(820.0*NQPanelZoom);
+   double scale=MathMin(dpiScale,MathMin(widthFit,heightFit));
+   scale=MathMax(0.55,MathMin(1.50,scale));
+
+   NQPanelLastDPI=dpi;
+   NQPanelLastChartWidth=(int)chartWidth;
+   NQPanelLastChartHeight=(int)chartHeight;
+   return scale;
+}
+
+void NQRefreshAutoLayout()
+{
+   if(!ShowPanel || SiamoInTestOscuro) return;
+
+   int dpi=(int)TerminalInfoInteger(TERMINAL_SCREEN_DPI);
+   long chartWidth=0,chartHeight=0;
+   ChartGetInteger(0,CHART_WIDTH_IN_PIXELS,0,chartWidth);
+   ChartGetInteger(0,CHART_HEIGHT_IN_PIXELS,0,chartHeight);
+   if(dpi<=0) dpi=96;
+
+   bool environmentChanged=(dpi!=NQPanelLastDPI ||
+      (int)chartWidth!=NQPanelLastChartWidth ||
+      (int)chartHeight!=NQPanelLastChartHeight);
+   if(!environmentChanged) return;
+
+   double nextScale=NQCalculateAutoScale();
+   if(ObjectFind(0,"NQ_Main")<0 || MathAbs(nextScale-NQPanelAutoScale)>0.005)
+   {
+      NQPanelAutoScale=nextScale;
+      NQPanelForceRefresh=true;
+      NQCreatePanel();
+      NQUpdatePanel();
+      ChartRedraw(0);
+   }
 }
 
 void NQSetPauseGlyphBar(string name,int x,int y,int width,int height,color glyphColor)
@@ -5084,12 +5179,12 @@ void NQCreatePanel()
 {
    int px = 10;
    int py = 10;
-   int panelW = (int)MathRound(420.0*NQPanelZoom);
-   int panelH = (int)MathRound(820.0*NQPanelZoom);
+   int panelW = (int)MathRound(420.0*NQPanelZoom*NQPanelAutoScale);
+   int panelH = (int)MathRound(820.0*NQPanelZoom*NQPanelAutoScale);
 
-   // Preserve existing dashboard proportions; reserve extra height for Account Performance.
+   // Preserve NQREX dashboard proportions while applying the responsive DPI/chart scale.
    NQPanelScaleX=(double)panelW/440.0;
-   NQPanelScaleY=660.0/412.0;
+   NQPanelScaleY=(660.0/412.0)*NQPanelAutoScale;
 
    NQCreateRect("NQ_Main",px,py,panelW,panelH,NQ_BG,NQ_BORDER);
 
