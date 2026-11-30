@@ -4798,68 +4798,35 @@ void NQRefreshAutoLayout()
    }
 }
 
-void NQSetPauseGlyphBar(string name,int x,int y,int width,int height,color glyphColor)
-{
-   if(ObjectFind(0,name)<0)
-   {
-      NQCreateRect(name,x,y,width,height,glyphColor,glyphColor);
-      return;
-   }
-   ObjectSetInteger(0,name,OBJPROP_XDISTANCE,x);
-   ObjectSetInteger(0,name,OBJPROP_YDISTANCE,y);
-   ObjectSetInteger(0,name,OBJPROP_XSIZE,width);
-   ObjectSetInteger(0,name,OBJPROP_YSIZE,height);
-   ObjectSetInteger(0,name,OBJPROP_BGCOLOR,glyphColor);
-   ObjectSetInteger(0,name,OBJPROP_COLOR,glyphColor);
-}
-
-void NQCreatePauseGlyph(string prefix,int x,int centerY,int barWidth,
-                        int barHeight,int gap,color glyphColor)
-{
-   int top=centerY-barHeight/2;
-   NQSetPauseGlyphBar(prefix+"_Bar1",x,top,barWidth,barHeight,glyphColor);
-   NQSetPauseGlyphBar(prefix+"_Bar2",x+barWidth+gap,top,barWidth,barHeight,glyphColor);
-}
-
-void NQCreatePauseButtonContent(int x,int y,int w,int h,int fontSize,color glyphColor)
-{
-   int barWidth=MathMax(2,NQScaleX(2));
-   int gap=MathMax(2,NQScaleX(3));
-   int textGap=MathMax(3,NQScaleX(4));
-   int barHeight=MathMax(7,(int)MathRound((double)h*0.42));
-   int textWidth=(int)MathRound((double)fontSize*3.35);
-   int glyphWidth=2*barWidth+gap;
-   int groupWidth=glyphWidth+textGap+textWidth;
-   int groupLeft=x+(w-groupWidth)/2;
-   int centerY=y+h/2;
-
-   NQCreatePauseGlyph("NQ_PauseButtonGlyph",groupLeft,centerY,
-                      barWidth,barHeight,gap,glyphColor);
-   int textCenterX=groupLeft+glyphWidth+textGap+textWidth/2;
-   NQCreateLabel("NQ_PauseCaption",textCenterX,centerY,"PAUSE",
-                 fontSize,glyphColor,true);
-   ObjectSetInteger(0,"NQ_PauseCaption",OBJPROP_ANCHOR,ANCHOR_CENTER);
-}
-
+// Match Kia64v4's native Unicode pause indicator instead of drawing two rectangles.
 void NQUpdatePauseStatusGlyph(bool visible,int rightEdge,int textWidth,
                               int y,color glyphColor)
 {
+   ObjectDelete(0,"NQ_StatusPauseGlyph_Bar1");
+   ObjectDelete(0,"NQ_StatusPauseGlyph_Bar2");
+
    if(!visible)
    {
-      ObjectDelete(0,"NQ_StatusPauseGlyph_Bar1");
-      ObjectDelete(0,"NQ_StatusPauseGlyph_Bar2");
+      ObjectDelete(0,"NQ_StatusPauseGlyph");
       return;
    }
 
-   int barWidth=MathMax(2,NQScaleX(2));
-   int gap=MathMax(2,NQScaleX(2));
    int textGap=MathMax(3,NQScaleX(3));
-   int barHeight=MathMax(6,NQScaleY(8));
-   int glyphWidth=2*barWidth+gap;
+   int glyphWidth=MathMax(6,NQScaleX(8));
    int glyphLeft=rightEdge-textWidth-textGap-glyphWidth;
-   int centerY=y+MathMax(4,NQScaleY(6));
-   NQCreatePauseGlyph("NQ_StatusPauseGlyph",glyphLeft,centerY,
-                      barWidth,barHeight,gap,glyphColor);
+   if(ObjectFind(0,"NQ_StatusPauseGlyph")<0)
+      NQCreateLabel("NQ_StatusPauseGlyph",glyphLeft,y,"Ⅱ",
+                    NQScaleFont(9),glyphColor,true);
+   else
+   {
+      ObjectSetInteger(0,"NQ_StatusPauseGlyph",OBJPROP_XDISTANCE,glyphLeft);
+      ObjectSetInteger(0,"NQ_StatusPauseGlyph",OBJPROP_YDISTANCE,y);
+      ObjectSetString(0,"NQ_StatusPauseGlyph",OBJPROP_TEXT,"Ⅱ");
+      ObjectSetInteger(0,"NQ_StatusPauseGlyph",OBJPROP_COLOR,glyphColor);
+      ObjectSetInteger(0,"NQ_StatusPauseGlyph",OBJPROP_FONTSIZE,NQScaleFont(9));
+   }
+   ObjectSetString(0,"NQ_StatusPauseGlyph",OBJPROP_FONT,"Segoe UI Symbol");
+   ObjectSetInteger(0,"NQ_StatusPauseGlyph",OBJPROP_ANCHOR,ANCHOR_LEFT_UPPER);
 }
 
 // Aggregate all closed account positions from the available MT5 deal history.
@@ -5333,9 +5300,11 @@ void NQCreatePanel()
    NQCreateButton("NQ_Play",px,btnY,buttonW,buttonH,"▶ PLAY",C'226,255,239',C'34,112,78',C'34,112,78',NQScaleFont(8));
    int pauseButtonX=px+buttonW+buttonGap;
    int pauseFontSize=NQScaleFont(8);
-   NQCreateButton("NQ_Pause",pauseButtonX,btnY,buttonW,buttonH,"",C'255,246,224',C'151,105,35',C'151,105,35',pauseFontSize);
-   NQCreatePauseButtonContent(pauseButtonX,btnY,buttonW,buttonH,
-                              pauseFontSize,C'255,246,224');
+   NQCreateButton("NQ_Pause",pauseButtonX,btnY,buttonW,buttonH,"⏸ PAUSE",C'255,246,224',C'151,105,35',C'151,105,35',pauseFontSize);
+   ObjectSetString(0,"NQ_Pause",OBJPROP_FONT,"Segoe UI Symbol");
+   ObjectDelete(0,"NQ_PauseButtonGlyph_Bar1");
+   ObjectDelete(0,"NQ_PauseButtonGlyph_Bar2");
+   ObjectDelete(0,"NQ_PauseCaption");
    NQCreateButton("NQ_CloseAll",px+2*(buttonW+buttonGap),btnY,panelW-2*(buttonW+buttonGap),buttonH,"CLOSE ALL",C'255,232,236',C'142,47,62',C'142,47,62',NQScaleFont(8));
 
    int captionY = btnY + NQScaleY(34);
