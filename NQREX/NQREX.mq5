@@ -4699,6 +4699,8 @@ void NQFitLabelToBox(string name,int preferredSize,int minimumSize,
    string font=ObjectGetString(0,name,OBJPROP_FONT);
    if(StringLen(value)==0 || font=="") return;
 
+   const int minimumReadableFont=8;
+   minimumSize=MathMax(minimumReadableFont,minimumSize);
    int selectedSize=MathMax(minimumSize,preferredSize);
    for(int candidate=selectedSize;candidate>=minimumSize;candidate--)
    {
@@ -4768,11 +4770,13 @@ int NQScaleY(int value)
 
 int NQScaleFont(int value)
 {
-   // Use exactly the same environment and zoom factors as the panel geometry.
-   // This prevents large fonts from overflowing a panel compressed to fit the chart.
-   int readableBase=MathMax(7,value);
+   // Keep chart-object text readable on compact charts. Geometry may scale down
+   // to fit the available height, but a 7px floor makes the text disproportionately
+   // small on standard-DPI displays. Use an 8px floor while retaining DPI/zoom scaling.
+   const int minimumReadableFont=8;
+   int readableBase=MathMax(minimumReadableFont,value);
    double scale=NQPanelDpiScale*NQPanelAutoScale*NQPanelZoom;
-   return (int)MathMax(7,MathRound((double)readableBase*scale));
+   return (int)MathMax(minimumReadableFont,MathRound((double)readableBase*scale));
 }
 
 double NQCalculateAutoScale()
