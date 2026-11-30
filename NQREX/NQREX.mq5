@@ -18,6 +18,7 @@ bool NQLicenseOK = false;
 // Dashboard zoom and responsive layout state.
 double NQPanelZoom = 1.10;
 double NQPanelAutoScale = 1.0;
+double NQPanelDpiScale = 1.0;
 int NQPanelLastDPI = 0;
 int NQPanelLastChartWidth = 0;
 int NQPanelLastChartHeight = 0;
@@ -4687,6 +4688,38 @@ bool NQCreateRightLabel(string name,int x,int y,string value,int size,color clr,
    return true;
 }
 
+// Measure the actual string using the same font family and pixel size as OBJ_LABEL.
+// This is used only by the top account-statistic cards to prevent text clipping.
+void NQFitLabelToBox(string name,int preferredSize,int minimumSize,
+                     int maximumWidth,int maximumHeight)
+{
+   if(ObjectFind(0,name)<0) return;
+
+   string value=ObjectGetString(0,name,OBJPROP_TEXT);
+   string font=ObjectGetString(0,name,OBJPROP_FONT);
+   if(StringLen(value)==0 || font=="") return;
+
+   int selectedSize=MathMax(minimumSize,preferredSize);
+   for(int candidate=selectedSize;candidate>=minimumSize;candidate--)
+   {
+      if(!TextSetFont(font,candidate,FW_BOLD)) continue;
+
+      uint measuredWidth=0,measuredHeight=0;
+      if(!TextGetSize(value,measuredWidth,measuredHeight)) break;
+
+      if((int)measuredWidth<=maximumWidth &&
+         (int)measuredHeight<=maximumHeight)
+      {
+         selectedSize=candidate;
+         break;
+      }
+      selectedSize=candidate-1;
+   }
+
+   selectedSize=MathMax(minimumSize,selectedSize);
+   ObjectSetInteger(0,name,OBJPROP_FONTSIZE,selectedSize);
+}
+
 bool NQCreateButton(string name,int x,int y,int w,int h,string caption,
                     color textColor,color backColor,color borderColor,int size)
 {
@@ -4735,18 +4768,22 @@ int NQScaleY(int value)
 
 int NQScaleFont(int value)
 {
-   // Let zoom and environment scaling reduce fonts, with a small legibility floor.
-   int readableBase=MathMax(6,value);
-   double scale=MathMin(NQPanelScaleX,NQPanelScaleY*NQPanelZoom);
-   return (int)MathMax(5,MathRound((double)readableBase*scale));
+   // Font size follows physical DPI and the user's zoom, not chart-fit compression.
+   // Keep a practical pixel floor so a narrow chart cannot make text unreadable.
+   int readableBase=MathMax(7,value);
+   double scale=NQPanelDpiScale*NQPanelZoom;
+   return (int)MathMax(7,MathRound((double)readableBase*scale));
 }
 
 double NQCalculateAutoScale()
 {
-   // MT5 chart object coordinates are pixel-based. Do not multiply by Windows DPI
-   // again, or remote/high-DPI desktops can render the panel oversized.
+   // MT5 exposes the terminal display DPI. Convert the 96-DPI design baseline
+   // to physical pixels once, then fit that DPI-scaled panel into the chart.
    int dpi=(int)TerminalInfoInteger(TERMINAL_SCREEN_DPI);
    if(dpi<=0) dpi=96;
+
+   NQPanelDpiScale=(double)dpi/96.0;
+   NQPanelDpiScale=MathMax(0.75,MathMin(2.0,NQPanelDpiScale));
 
    long chartWidth=0,chartHeight=0;
    if(!ChartGetInteger(0,CHART_WIDTH_IN_PIXELS,0,chartWidth) || chartWidth<=0)
@@ -4754,11 +4791,12 @@ double NQCalculateAutoScale()
    if(!ChartGetInteger(0,CHART_HEIGHT_IN_PIXELS,0,chartHeight) || chartHeight<=0)
       chartHeight=840;
 
-   // Keep this scale independent of the current zoom. If it depended on zoom,
-   // it would grow as the user zoomed out and cancel the requested size reduction.
+   // Keep fit independent of the current zoom so zooming out is never cancelled.
    const double referenceZoom=1.10;
-   double widthFit=(double)MathMax(1,(int)chartWidth-20)/(420.0*referenceZoom);
-   double heightFit=(double)MathMax(1,(int)chartHeight-20)/(820.0*referenceZoom);
+   double referenceWidth=420.0*referenceZoom*NQPanelDpiScale;
+   double referenceHeight=820.0*referenceZoom*NQPanelDpiScale;
+   double widthFit=(double)MathMax(1,(int)chartWidth-20)/referenceWidth;
+   double heightFit=(double)MathMax(1,(int)chartHeight-20)/referenceHeight;
    double scale=MathMin(1.0,MathMin(widthFit,heightFit));
    scale=MathMax(0.35,scale);
 
@@ -4783,8 +4821,11 @@ void NQRefreshAutoLayout()
       (int)chartHeight!=NQPanelLastChartHeight);
    if(!environmentChanged) return;
 
+   double previousDpiScale=NQPanelDpiScale;
    double nextScale=NQCalculateAutoScale();
-   if(ObjectFind(0,"NQ_Main")<0 || MathAbs(nextScale-NQPanelAutoScale)>0.005)
+   if(ObjectFind(0,"NQ_Main")<0 ||
+      MathAbs(nextScale-NQPanelAutoScale)>0.005 ||
+      MathAbs(NQPanelDpiScale-previousDpiScale)>0.005)
    {
       NQPanelAutoScale=nextScale;
       NQPanelForceRefresh=true;
@@ -5142,12 +5183,12 @@ void NQCreatePanel()
 {
    int px = 10;
    int py = 10;
-   int panelW = (int)MathRound(420.0*NQPanelZoom*NQPanelAutoScale);
-   int panelH = (int)MathRound(820.0*NQPanelZoom*NQPanelAutoScale);
+   int panelW = (int)MathRound(420.0*NQPanelZoom*NQPanelDpiScale*NQPanelAutoScale);
+   int panelH = (int)MathRound(820.0*NQPanelZoom*NQPanelDpiScale*NQPanelAutoScale);
 
-   // Preserve NQREX dashboard proportions while applying the responsive DPI/chart scale.
+   // Preserve dashboard proportions using the same single DPI conversion as the panel.
    NQPanelScaleX=(double)panelW/440.0;
-   NQPanelScaleY=(660.0/412.0)*NQPanelAutoScale;
+   NQPanelScaleY=(660.0/412.0)*NQPanelDpiScale*NQPanelAutoScale;
 
    NQCreateRect("NQ_Main",px,py,panelW,panelH,NQ_BG,NQ_BORDER);
 
@@ -5364,6 +5405,13 @@ void NQUpdatePanel()
    ObjectSetString(0,"NQ_ValueEquity",OBJPROP_TEXT,DoubleToString(AccountInfoDouble(ACCOUNT_EQUITY),2));
    ObjectSetString(0,"NQ_ValueSpread",OBJPROP_TEXT,DoubleToString(spreadPoints,0));
    ObjectSetString(0,"NQ_ValueLots",OBJPROP_TEXT,DoubleToString(LottoDaTradare,2));
+
+   int topCardValueWidth=MathMax(1,NQScaleX(94)-NQScaleX(10));
+   int topCardValueHeight=MathMax(1,NQScaleY(22));
+   NQFitLabelToBox("NQ_ValueBalance",NQScaleFont(9),7,topCardValueWidth,topCardValueHeight);
+   NQFitLabelToBox("NQ_ValueEquity",NQScaleFont(9),7,topCardValueWidth,topCardValueHeight);
+   NQFitLabelToBox("NQ_ValueSpread",NQScaleFont(9),7,topCardValueWidth,topCardValueHeight);
+   NQFitLabelToBox("NQ_ValueLots",NQScaleFont(9),7,topCardValueWidth,topCardValueHeight);
 
    ObjectSetString(0,"NQ_PerfValue1",OBJPROP_TEXT,IntegerToString(todayTrades));
    ObjectSetString(0,"NQ_PerfValue2",OBJPROP_TEXT,DoubleToString(todayPL,2));
