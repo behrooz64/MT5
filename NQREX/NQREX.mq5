@@ -5256,8 +5256,8 @@ void NQGetEAHistoryStats(int &trades,double &winRate,double &profitFactor,
    cachedLosses=losses;
 }
 
-// Keep the zoom controls centered in the live gap between the brand and status labels.
-// The status label width changes for ACTIVE, PAUSED and LOCKED, so recalculate after each update.
+// Keep the three header controls centered in the free space between the brand and status.
+// Recalculate both axes so status-width changes never push buttons into neighboring elements.
 void NQREXPositionHeaderZoomControls()
 {
    if(ObjectFind(0,"NQ_Brand")<0 || ObjectFind(0,"NQ_Active")<0 ||
@@ -5270,21 +5270,37 @@ void NQREXPositionHeaderZoomControls()
    int activeRight=(int)ObjectGetInteger(0,"NQ_Active",OBJPROP_XDISTANCE);
    int activeWidth=(int)ObjectGetInteger(0,"NQ_Active",OBJPROP_XSIZE);
 
-   int gapLeft=brandLeft+brandWidth;
-   int gapRight=activeRight-activeWidth;
+   int sideGap=MathMax(1,NQScaleX(6));
+   int gapLeft=brandLeft+brandWidth+sideGap;
+   int gapRight=activeRight-activeWidth-sideGap;
    int gapWidth=gapRight-gapLeft;
-   int buttonWidth=(int)ObjectGetInteger(0,"NQ_ZoomIn",OBJPROP_XSIZE);
-   int minimizeWidth=(int)ObjectGetInteger(0,"NQ_Minimize",OBJPROP_XSIZE);
-   int buttonGap=NQScaleX(7);
-   int controlsWidth=(2*buttonWidth)+minimizeWidth+(2*buttonGap);
-   if(gapWidth<=controlsWidth)
-      return;
+   int buttonGap=MathMax(1,NQScaleX(4));
+   if(gapWidth<=2*buttonGap) return;
 
+   int maxButtonWidth=(gapWidth-2*buttonGap)/3;
+   if(maxButtonWidth<1) return;
+
+   int buttonWidth=MathMin(NQScaleX(28),maxButtonWidth);
+   int minimizeWidth=MathMin(NQScaleX(20),maxButtonWidth);
+   int controlsWidth=(2*buttonWidth)+minimizeWidth+(2*buttonGap);
    int controlsLeft=gapLeft+(gapWidth-controlsWidth)/2;
-   ObjectSetInteger(0,"NQ_ZoomIn",OBJPROP_XDISTANCE,controlsLeft);
-   ObjectSetInteger(0,"NQ_ZoomOut",OBJPROP_XDISTANCE,controlsLeft+buttonWidth+buttonGap);
+
+   ObjectSetInteger(0,"NQ_ZoomOut",OBJPROP_XSIZE,buttonWidth);
+   ObjectSetInteger(0,"NQ_ZoomIn",OBJPROP_XSIZE,buttonWidth);
+   ObjectSetInteger(0,"NQ_Minimize",OBJPROP_XSIZE,minimizeWidth);
+   ObjectSetInteger(0,"NQ_ZoomOut",OBJPROP_XDISTANCE,controlsLeft);
+   ObjectSetInteger(0,"NQ_ZoomIn",OBJPROP_XDISTANCE,controlsLeft+buttonWidth+buttonGap);
    ObjectSetInteger(0,"NQ_Minimize",OBJPROP_XDISTANCE,
-                    controlsLeft+buttonWidth+buttonGap+buttonWidth+buttonGap);
+                    controlsLeft+2*buttonWidth+2*buttonGap);
+
+   int brandY=(int)ObjectGetInteger(0,"NQ_Brand",OBJPROP_YDISTANCE);
+   int activeY=(int)ObjectGetInteger(0,"NQ_Active",OBJPROP_YDISTANCE);
+   int buttonHeight=(int)ObjectGetInteger(0,"NQ_ZoomIn",OBJPROP_YSIZE);
+   int labelCenterY=(brandY+activeY)/2+NQScaleY(5);
+   int controlsY=labelCenterY-buttonHeight/2;
+   ObjectSetInteger(0,"NQ_ZoomOut",OBJPROP_YDISTANCE,controlsY);
+   ObjectSetInteger(0,"NQ_ZoomIn",OBJPROP_YDISTANCE,controlsY);
+   ObjectSetInteger(0,"NQ_Minimize",OBJPROP_YDISTANCE,controlsY);
 }
 
 void NQREXUpdateControlHeader()
@@ -5335,17 +5351,33 @@ void NQCreatePanel()
 
    NQCreateRect("NQ_Main",px,py,panelW,panelH,NQ_BG,NQ_BORDER);
 
-   // Header
-   NQCreateLabel("NQ_Brand",px+NQScaleX(20),py+NQScaleY(20),"NQ REX",NQScaleFont(10),NQ_PURPLE,true);
-    ObjectSetString(0,"NQ_Brand",OBJPROP_FONT,"Tahoma");
-   // Three header controls share one row and are centered in the available gap.
-   int headerButtonW=NQScaleX(24);
-   int headerButtonH=NQScaleY(20);
-   int headerButtonY=py+NQScaleY(13);
-   NQCreateButton("NQ_ZoomIn",px+NQScaleX(180),headerButtonY,headerButtonW,headerButtonH,"+",NQ_TEXT,C'48,43,62',C'104,88,133',NQScaleFont(8));
-   NQCreateButton("NQ_ZoomOut",px+NQScaleX(210),headerButtonY,headerButtonW,headerButtonH,"-",NQ_TEXT,C'48,43,62',C'104,88,133',NQScaleFont(8));
-   NQCreateButton("NQ_Minimize",px+NQScaleX(240),headerButtonY,headerButtonW,headerButtonH,"—",NQ_TEXT,C'48,43,62',C'104,88,133',NQScaleFont(10));
-   NQCreateRightLabel("NQ_Active",px+NQScaleX(420),py+NQScaleY(20),"● ACTIVE",NQScaleFont(8),NQ_GREEN,true);
+   // Header: Open-inspired accent, brand, centered zoom controls and run status.
+   NQCreateRect("NQ_HeaderAccent",px+NQScaleX(20),py+NQScaleY(17),
+                NQScaleX(3),NQScaleY(16),NQ_PURPLE,NQ_PURPLE);
+   ObjectSetInteger(0,"NQ_HeaderAccent",OBJPROP_ZORDER,2);
+   NQCreateLabel("NQ_Brand",px+NQScaleX(28),py+NQScaleY(20),
+                 "NQ REX",NQScaleFont(10),NQ_PURPLE,true);
+   ObjectSetString(0,"NQ_Brand",OBJPROP_FONT,"Tahoma");
+
+   // Equal vertical alignment; the positioning helper applies the final horizontal spacing.
+   int headerButtonW=NQScaleX(28);
+   int headerMinimizeW=NQScaleX(20);
+   int headerButtonH=NQScaleY(18);
+   int headerButtonY=py+NQScaleY(16);
+   NQCreateButton("NQ_ZoomOut",px+NQScaleX(180),headerButtonY,
+                  headerButtonW,headerButtonH,"🔍−",
+                  NQ_TEXT,C'48,43,62',C'104,88,133',NQScaleFont(8));
+   ObjectSetString(0,"NQ_ZoomOut",OBJPROP_FONT,"Segoe UI Symbol");
+   NQCreateButton("NQ_ZoomIn",px+NQScaleX(210),headerButtonY,
+                  headerButtonW,headerButtonH,"🔍+",
+                  NQ_TEXT,C'48,43,62',C'104,88,133',NQScaleFont(8));
+   ObjectSetString(0,"NQ_ZoomIn",OBJPROP_FONT,"Segoe UI Symbol");
+   // Keep the minimize glyph as a dash in both expanded and collapsed states.
+   NQCreateButton("NQ_Minimize",px+NQScaleX(240),headerButtonY,
+                  headerMinimizeW,headerButtonH,"—",
+                  NQ_TEXT,C'48,43,62',C'104,88,133',NQScaleFont(10));
+   NQCreateRightLabel("NQ_Active",px+NQScaleX(420),py+NQScaleY(20),
+                      "● ACTIVE",NQScaleFont(8),NQ_GREEN,true);
    NQREXUpdateControlHeader();
    NQCreateRect("NQ_Div1",px+NQScaleX(20),py+NQScaleY(58),NQScaleX(400),MathMax(1,NQScaleY(1)),NQ_BORDER,NQ_BORDER);
 
