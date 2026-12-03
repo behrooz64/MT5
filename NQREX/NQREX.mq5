@@ -5393,7 +5393,7 @@ void NQCreatePanel()
       ObjectSetInteger(0,"NQ_MinimizeGlyph",OBJPROP_ANCHOR,ANCHOR_CENTER);
       ObjectSetInteger(0,"NQ_MinimizeGlyph",OBJPROP_SELECTABLE,false);
       ObjectSetInteger(0,"NQ_MinimizeGlyph",OBJPROP_BACK,false);
-      ObjectSetInteger(0,"NQ_MinimizeGlyph",OBJPROP_ZORDER,1001);
+      ObjectSetInteger(0,"NQ_MinimizeGlyph",OBJPROP_ZORDER,999);
    }
    NQCreateRightLabel("NQ_Active",px+NQScaleX(420),py+NQScaleY(20),
                       "● ACTIVE",NQScaleFont(8),NQ_GREEN,true);
