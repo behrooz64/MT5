@@ -5281,7 +5281,7 @@ void NQREXPositionHeaderZoomControls()
    if(maxButtonWidth<1) return;
 
    int buttonWidth=(int)MathMin(NQScaleX(36),maxButtonWidth);
-   int minimizeWidth=(int)MathMin(NQScaleX(20),maxButtonWidth);
+   int minimizeWidth=(int)MathMin(NQScaleX(28),maxButtonWidth);
    int controlsWidth=(2*buttonWidth)+minimizeWidth+(2*buttonGap);
    int controlsLeft=gapLeft+(gapWidth-controlsWidth)/2;
 
@@ -5361,7 +5361,7 @@ void NQCreatePanel()
 
    // Equal vertical alignment; the positioning helper applies the final horizontal spacing.
    int headerButtonW=NQScaleX(36);
-   int headerMinimizeW=NQScaleX(20);
+   int headerMinimizeW=NQScaleX(28);
    int headerButtonH=NQScaleY(18);
    int headerButtonY=py+NQScaleY(16);
    NQCreateButton("NQ_ZoomOut",px+NQScaleX(180),headerButtonY,
@@ -5375,6 +5375,7 @@ void NQCreatePanel()
    NQCreateButton("NQ_Minimize",px+NQScaleX(240),headerButtonY,
                   headerMinimizeW,headerButtonH,NQPanelMinimized?"□":"—",
                   NQ_TEXT,C'48,43,62',C'104,88,133',NQScaleFont(10));
+   ObjectSetString(0,"NQ_Minimize",OBJPROP_FONT,"Segoe UI Symbol");
    NQCreateRightLabel("NQ_Active",px+NQScaleX(420),py+NQScaleY(20),
                       "● ACTIVE",NQScaleFont(8),NQ_GREEN,true);
    NQREXUpdateControlHeader();
