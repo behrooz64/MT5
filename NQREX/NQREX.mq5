@@ -4848,6 +4848,7 @@ bool NQCreateButton(string name,int x,int y,int w,int h,string caption,
 double NQPanelScaleX=1.0;
 double NQPanelScaleY=1.0;
 double NQPanelEffectiveScale=1.0;
+double NQPanelFontScale=1.0;
 
 int NQScaleX(int value)
 {
@@ -4863,10 +4864,10 @@ int NQScaleY(int value)
 
 int NQScaleFont(int value)
 {
-   // Share the panel's effective scale, but allow text to shrink below 8px
-   // when a compact chart needs it to stay inside its assigned box.
+   // NQREX keeps its 420 x 516 layout, so its text must follow the same
+   // effective coordinate compression as the cards and rows, not panel scale alone.
    int readableBase=MathMax(5,value);
-   return (int)MathMax(5,MathRound((double)readableBase*NQPanelEffectiveScale));
+   return (int)MathMax(5,MathRound((double)readableBase*NQPanelFontScale));
 }
 
 double NQCalculateAutoScale()
@@ -5310,6 +5311,9 @@ void NQCreatePanel()
    // Keep the existing DPI detector and responsive AutoScale behavior.
    NQPanelScaleX=(double)panelW/420.0;
    NQPanelScaleY=(double)panelH/516.0;
+   // Match font scaling to the tighter of the two mapped layout axes.
+   // This keeps text proportional to the actual available card/row dimensions.
+   NQPanelFontScale=MathMin(NQPanelScaleX,NQPanelScaleY);
 
    NQCreateRect("NQ_Main",px,py,panelW,panelH,NQ_BG,NQ_BORDER);
 
