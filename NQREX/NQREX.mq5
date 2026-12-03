@@ -1309,7 +1309,7 @@ for(int i=0;i<5;i++)
 void EliminaOrdiniFifo(int Magic,int cmd)
 {
    KiaXAMLogCloseDiagnostic("GENERIC_CLOSE_FUNCTION","SIDE_"+IntegerToString(cmd),0.0,0.0);
-int Ticket[];
+ulong Ticket[];
 ArrayResize(Ticket,PositionsTotal());
 
    for(int i = PositionsTotal()-1; i >= 0; i--)
@@ -1328,7 +1328,7 @@ ArrayResize(Ticket,PositionsTotal());
 
    for(int i = 0; i < ArraySize(Ticket); i++)
    {
-            if(PositionGetTicket(Ticket[i]))
+            if(PositionSelectByTicket(Ticket[i]))
             EliminaFifo(Ticket[i],OrderLots(),0,clrBlack,OrderType());
    }
 
@@ -1342,7 +1342,7 @@ EliminaOrdini(Magic,cmd);
 void EliminaOrdiniFifo(int Magic)
 {
    KiaXAMLogCloseDiagnostic("GENERIC_CLOSE_FUNCTION","ALL",0.0,0.0);
-int Ticket[];
+ulong Ticket[];
 ArrayResize(Ticket,PositionsTotal());
 
    for(int i = PositionsTotal()-1; i >= 0; i--)
@@ -1360,7 +1360,7 @@ ArrayResize(Ticket,PositionsTotal());
 
    for(int i = 0; i < ArraySize(Ticket); i++)
    {
-            if(PositionGetTicket(Ticket[i]))
+            if(PositionSelectByTicket(Ticket[i]))
             EliminaFifo(Ticket[i],OrderLots(),0,clrBlack,OrderType());
    }
 
@@ -1374,7 +1374,7 @@ EliminaOrdini(Magic);
 
 
 
-void EliminaFifo(int Ticket,double Orderlots,int slippage,color colore,int cmd)
+void EliminaFifo(ulong Ticket,double Orderlots,int slippage,color colore,int cmd)
 {
 
 if ( cmd < 1.5)
@@ -4298,7 +4298,7 @@ bool RectLabelDelete(const long   chart_ID=0,       // chart's ID
 
 bool IsTesting()
 {
-return MQLInfoInteger(MQL_TESTER);
+return (bool)MQLInfoInteger(MQL_TESTER);
 }
 
 
@@ -4341,7 +4341,7 @@ return PositionGetInteger(POSITION_MAGIC);
 
 datetime OrderOpenTime()
 {
-return PositionGetInteger(POSITION_TIME);
+return (datetime)PositionGetInteger(POSITION_TIME);
 }
 
 double OrderLots()
@@ -4362,7 +4362,7 @@ return PositionGetDouble(POSITION_PRICE_OPEN);
 
 int OrderType()
 {
-return PositionGetInteger(POSITION_TYPE);
+return (int)PositionGetInteger(POSITION_TYPE);
 }
 
 ulong OrderTicket()
@@ -4377,7 +4377,22 @@ return PositionGetDouble(POSITION_SWAP);
 }
 double OrderCommission()
 {
-return PositionGetDouble(POSITION_COMMISSION); 
+   // POSITION_COMMISSION is deprecated. Rebuild the position commission
+   // from its associated deals, preserving the legacy aggregate value.
+   ulong positionId=(ulong)PositionGetInteger(POSITION_IDENTIFIER);
+   if(positionId==0 || !HistorySelectByPosition(positionId))
+      return 0.0;
+
+   double commission=0.0;
+   int dealsTotal=HistoryDealsTotal();
+   for(int i=0;i<dealsTotal;i++)
+   {
+      ulong dealTicket=HistoryDealGetTicket(i);
+      if(dealTicket==0)
+         continue;
+      commission+=HistoryDealGetDouble(dealTicket,DEAL_COMMISSION);
+   }
+   return commission;
 }
 
 
@@ -4409,12 +4424,12 @@ return (StrutturaTemporale.day_of_week);
 
 bool IsTradeAllowed()
 {
-return MQLInfoInteger(MQL_TRADE_ALLOWED);
+return (bool)MQLInfoInteger(MQL_TRADE_ALLOWED);
 }
 
 bool IsVisualMode()
 {
-return MQLInfoInteger(MQL_VISUAL_MODE);
+return (bool)MQLInfoInteger(MQL_VISUAL_MODE);
 }
 
 
@@ -4610,6 +4625,8 @@ color NQ_MUTED  = C'110,104,125';
 color NQ_GREEN  = C'66,201,138';
 color NQ_RED    = C'227,107,125';
 color NQ_ORANGE = C'240,160,75';
+color NQ_TRACK  = C'56,44,80';
+color NQ_FAINT  = C'92,84,112';
 
 #define NQ_PANEL_X 10
 #define NQ_PANEL_Y 10
