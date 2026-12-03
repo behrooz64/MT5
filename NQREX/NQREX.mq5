@@ -5324,7 +5324,6 @@ void NQCreatePanel()
    NQCreateButton("NQ_ZoomOut",px+NQScaleX(330),py+NQScaleY(13),NQScaleX(24),NQScaleY(20),"-",NQ_TEXT,C'48,43,62',C'104,88,133',NQScaleFont(8));
    NQCreateRightLabel("NQ_Active",px+NQScaleX(420),py+NQScaleY(20),"● ACTIVE",NQScaleFont(8),NQ_GREEN,true);
    NQREXUpdateControlHeader();
-   NQCreateLabel("NQ_Subtitle",px+NQScaleX(20),py+NQScaleY(43),"NASDAQ ALGORITHMIC SYSTEM",NQScaleFont(7),NQ_MUTED,false);
    NQCreateRect("NQ_Div1",px+NQScaleX(20),py+NQScaleY(58),NQScaleX(400),MathMax(1,NQScaleY(1)),NQ_BORDER,NQ_BORDER);
 
    // Symbol / timeframe row
@@ -5488,8 +5487,7 @@ void NQCreatePanel()
 
    int captionY = btnY + NQScaleY(34);
    // Close All affects every open position on this chart symbol.
-   NQCreateLabel("NQ_FooterCaption",px+NQScaleX(20),captionY,"All open positions on current chart symbol",NQScaleFont(6),NQ_MUTED,false);
-   NQCreateRightLabel("NQ_Version",px+panelW-NQScaleX(20),captionY,"v1.0 · NQ REX SYSTEM",NQScaleFont(6),C'74,68,88',false);
+   NQCreateCenterTopLabel("NQ_FooterCaption",px+panelW/2,captionY,"© 2026 NQREX | All Rights Reserved.",NQScaleFont(6),NQ_MUTED,false);
    NQFitPanelText();
 }
 
