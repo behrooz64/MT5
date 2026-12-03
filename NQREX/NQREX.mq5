@@ -8,7 +8,7 @@
 #property link        "https://kia64.ir"
 #property description "NQ REX Trading Expert Advisor"
 input string AllowedBroker = "AMarkets"; // Allowed broker name fragment; supports AMarkets server variants
-input int TopDistance = 10; // Top Distance
+input int TopDistance = 20; // Top Distance
 input int LeftDistance = 10; // Left Distance
 #define EXPIRATION_DATE "2027.01.20"
 #define CORRECT_PASSWORD "Kia64"
