@@ -5301,6 +5301,17 @@ void NQREXPositionHeaderZoomControls()
    ObjectSetInteger(0,"NQ_ZoomOut",OBJPROP_YDISTANCE,controlsY);
    ObjectSetInteger(0,"NQ_ZoomIn",OBJPROP_YDISTANCE,controlsY);
    ObjectSetInteger(0,"NQ_Minimize",OBJPROP_YDISTANCE,controlsY);
+
+   if(ObjectFind(0,"NQ_MinimizeGlyph")>=0)
+   {
+      int minimizeX=(int)ObjectGetInteger(0,"NQ_Minimize",OBJPROP_XDISTANCE);
+      int minimizeY=(int)ObjectGetInteger(0,"NQ_Minimize",OBJPROP_YDISTANCE);
+      int minimizeW=(int)ObjectGetInteger(0,"NQ_Minimize",OBJPROP_XSIZE);
+      int minimizeH=(int)ObjectGetInteger(0,"NQ_Minimize",OBJPROP_YSIZE);
+      ObjectSetInteger(0,"NQ_MinimizeGlyph",OBJPROP_XDISTANCE,minimizeX+minimizeW/2);
+      ObjectSetInteger(0,"NQ_MinimizeGlyph",OBJPROP_YDISTANCE,minimizeY+minimizeH/2);
+      ObjectSetString(0,"NQ_MinimizeGlyph",OBJPROP_TEXT,NQPanelMinimized?"□":"−");
+   }
 }
 
 void NQREXUpdateControlHeader()
@@ -5373,9 +5384,17 @@ void NQCreatePanel()
                   NQ_TEXT,C'48,43,62',C'104,88,133',NQScaleFont(8));
    ObjectSetString(0,"NQ_ZoomIn",OBJPROP_FONT,"Segoe UI Symbol");
    NQCreateButton("NQ_Minimize",px+NQScaleX(240),headerButtonY,
-                  headerMinimizeW,headerButtonH,NQPanelMinimized?"□":"−",
+                  headerMinimizeW,headerButtonH,"",
                   NQ_TEXT,C'48,43,62',C'104,88,133',NQScaleFont(8));
-   ObjectSetString(0,"NQ_Minimize",OBJPROP_FONT,"Segoe UI Symbol");
+   if(NQCreateLabel("NQ_MinimizeGlyph",0,0,NQPanelMinimized?"□":"−",
+                    NQScaleFont(8),NQ_TEXT,false))
+   {
+      ObjectSetString(0,"NQ_MinimizeGlyph",OBJPROP_FONT,"Segoe UI Symbol");
+      ObjectSetInteger(0,"NQ_MinimizeGlyph",OBJPROP_ANCHOR,ANCHOR_CENTER);
+      ObjectSetInteger(0,"NQ_MinimizeGlyph",OBJPROP_SELECTABLE,false);
+      ObjectSetInteger(0,"NQ_MinimizeGlyph",OBJPROP_BACK,false);
+      ObjectSetInteger(0,"NQ_MinimizeGlyph",OBJPROP_ZORDER,1001);
+   }
    NQCreateRightLabel("NQ_Active",px+NQScaleX(420),py+NQScaleY(20),
                       "● ACTIVE",NQScaleFont(8),NQ_GREEN,true);
    NQREXUpdateControlHeader();
@@ -5390,7 +5409,7 @@ void NQCreatePanel()
    {
       // Preserve the complete header and symbol/timeframe row when collapsed.
       ObjectSetInteger(0,"NQ_Main",OBJPROP_YSIZE,NQScaleY(98));
-      ObjectSetString(0,"NQ_Minimize",OBJPROP_TEXT,"□");
+      ObjectSetString(0,"NQ_MinimizeGlyph",OBJPROP_TEXT,"□");
       return;
    }
 
