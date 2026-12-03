@@ -16,7 +16,8 @@ CTrade m_trade;
 bool NQLicenseOK = false;
 
 // Dashboard zoom and responsive layout state.
-double NQPanelZoom = 1.10;
+#define NQ_BASE_FONT_SIZE 6
+double NQPanelZoom = 0.95;
 double NQPanelAutoScale = 1.0;
 double NQPanelDpiScale = 1.0;
 int NQPanelLastDPI = 0;
@@ -4864,10 +4865,11 @@ int NQScaleY(int value)
 
 int NQScaleFont(int value)
 {
-   // NQREX keeps its 420 x 516 layout, so its text must follow the same
-   // effective coordinate compression as the cards and rows, not panel scale alone.
+   // 6 is the dashboard's default/base font size. Other text roles retain
+   // their proportional size relative to this baseline during DPI and zoom scaling.
    int readableBase=MathMax(5,value);
-   return (int)MathMax(5,MathRound((double)readableBase*NQPanelFontScale));
+   double roleScale=(double)readableBase/(double)NQ_BASE_FONT_SIZE;
+   return (int)MathMax(5,MathRound((double)NQ_BASE_FONT_SIZE*roleScale*NQPanelFontScale));
 }
 
 double NQCalculateAutoScale()
@@ -4887,7 +4889,7 @@ double NQCalculateAutoScale()
       chartHeight=840;
 
    // Keep fit independent of the current zoom so zooming out is never cancelled.
-   const double referenceZoom=1.10;
+   const double referenceZoom=0.95;
    // Use Open's 320 x 424 design canvas while retaining NQREX's DPI detection.
    double referenceWidth=320.0*referenceZoom*NQPanelDpiScale;
    double referenceHeight=424.0*referenceZoom*NQPanelDpiScale;
