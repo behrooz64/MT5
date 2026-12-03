@@ -5373,8 +5373,8 @@ void NQCreatePanel()
                   NQ_TEXT,C'48,43,62',C'104,88,133',NQScaleFont(8));
    ObjectSetString(0,"NQ_ZoomIn",OBJPROP_FONT,"Segoe UI Symbol");
    NQCreateButton("NQ_Minimize",px+NQScaleX(240),headerButtonY,
-                  headerMinimizeW,headerButtonH,NQPanelMinimized?"□":"—",
-                  NQ_TEXT,C'48,43,62',C'104,88,133',NQScaleFont(10));
+                  headerMinimizeW,headerButtonH,NQPanelMinimized?"□":"−",
+                  NQ_TEXT,C'48,43,62',C'104,88,133',NQScaleFont(8));
    ObjectSetString(0,"NQ_Minimize",OBJPROP_FONT,"Segoe UI Symbol");
    NQCreateRightLabel("NQ_Active",px+NQScaleX(420),py+NQScaleY(20),
                       "● ACTIVE",NQScaleFont(8),NQ_GREEN,true);
