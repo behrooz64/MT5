@@ -23,7 +23,6 @@ int NQPanelLastDPI = 0;
 int NQPanelLastChartWidth = 0;
 int NQPanelLastChartHeight = 0;
 bool NQPanelForceRefresh = false;
-bool NQPanelMinimized = false;
 
 
 input string st ="==Security==";
@@ -662,17 +661,6 @@ void OnChartEvent(const int id,
       ObjectSetInteger(0,"NQ_ZoomOut",OBJPROP_STATE,false);
       NQPanelZoom=MathMax(0.35,NQPanelZoom-0.05);
       NQPanelAutoScale=NQCalculateAutoScale();
-      NQPanelForceRefresh=true;
-      NQCreatePanel();
-      NQUpdatePanel();
-      ChartRedraw(0);
-      return;
-   }
-
-   if(id == CHARTEVENT_OBJECT_CLICK && sparam == "NQ_Minimize")
-   {
-      ObjectSetInteger(0,"NQ_Minimize",OBJPROP_STATE,false);
-      NQPanelMinimized=!NQPanelMinimized;
       NQPanelForceRefresh=true;
       NQCreatePanel();
       NQUpdatePanel();
@@ -4700,20 +4688,6 @@ bool NQCreateRightLabel(string name,int x,int y,string value,int size,color clr,
    return true;
 }
 
-bool NQCreateCenterTopLabel(string name,int centerX,int topY,string value,int size,color clr,bool bold=false)
-{
-   if(!NQCreateLabel(name,centerX,topY,value,size,clr,bold)) return false;
-   ObjectSetInteger(0,name,OBJPROP_ANCHOR,ANCHOR_UPPER);
-   return true;
-}
-
-bool NQCreateCenterLabel(string name,int centerX,int centerY,string value,int size,color clr,bool bold=false)
-{
-   if(!NQCreateLabel(name,centerX,centerY,value,size,clr,bold)) return false;
-   ObjectSetInteger(0,name,OBJPROP_ANCHOR,ANCHOR_CENTER);
-   return true;
-}
-
 // Measure the actual string using the same font family and pixel size as OBJ_LABEL.
 // This is used only by the top account-statistic cards to prevent text clipping.
 void NQFitLabelToBox(string name,int preferredSize,int minimumSize,
@@ -4783,8 +4757,6 @@ bool NQCreateButton(string name,int x,int y,int w,int h,string caption,
 // Responsive dashboard scaling. Base layout: 420 x 820.
 double NQPanelScaleX=1.0;
 double NQPanelScaleY=1.0;
-double NQPanelEffectiveScale=1.0;
-int NQProgressBarWidth=0;
 
 int NQScaleX(int value)
 {
@@ -4794,23 +4766,19 @@ int NQScaleX(int value)
 
 int NQScaleY(int value)
 {
-   // Both axes share the same zoom/DPI factor so the compact layout stays proportional.
-   return (int)MathRound((double)value*NQPanelScaleY);
+   return (int)MathRound((double)value*NQPanelScaleY*NQPanelZoom);
 }
 
 int NQScaleFont(int value)
 {
-   // Geometry and typography share NQPanelEffectiveScale so text cannot drift
-   // away from its box when the panel is fitted to a small chart.
+   // Keep chart-object text readable on compact charts. Geometry may scale down
+   // to fit the available height, but a 7px floor makes the text disproportionately
+   // small on standard-DPI displays. Use an 8px floor while retaining DPI/zoom scaling.
    const int minimumReadableFont=8;
    int readableBase=MathMax(minimumReadableFont,value);
-   return (int)MathMax(minimumReadableFont,MathRound((double)readableBase*NQPanelEffectiveScale));
+   double scale=NQPanelDpiScale*NQPanelAutoScale*NQPanelZoom;
+   return (int)MathMax(minimumReadableFont,MathRound((double)readableBase*scale));
 }
-
-int NQFontLabel()        { return NQScaleFont(6); }
-int NQFontValue()        { return MathMax(NQFontLabel()+2,NQScaleFont(8)); }
-int NQFontCardValue()    { return MathMax(NQFontLabel()+4,NQScaleFont(10)); }
-int NQFontSectionTitle() { return MathMax(NQFontLabel()+1,NQScaleFont(9)); }
 
 double NQCalculateAutoScale()
 {
@@ -4830,8 +4798,8 @@ double NQCalculateAutoScale()
 
    // Keep fit independent of the current zoom so zooming out is never cancelled.
    const double referenceZoom=1.10;
-   double referenceWidth=320.0*referenceZoom*NQPanelDpiScale;
-   double referenceHeight=424.0*referenceZoom*NQPanelDpiScale;
+   double referenceWidth=420.0*referenceZoom*NQPanelDpiScale;
+   double referenceHeight=820.0*referenceZoom*NQPanelDpiScale;
    double widthFit=(double)MathMax(1,(int)chartWidth-20)/referenceWidth;
    double heightFit=(double)MathMax(1,(int)chartHeight-20)/referenceHeight;
    double scale=MathMin(1.0,MathMin(widthFit,heightFit));
@@ -5187,44 +5155,27 @@ void NQGetEAHistoryStats(int &trades,double &winRate,double &profitFactor,
 // The status label width changes for ACTIVE, PAUSED and LOCKED, so recalculate after each update.
 void NQREXPositionHeaderZoomControls()
 {
-   if(ObjectFind(0,"NQ_Main")<0 || ObjectFind(0,"NQ_Active")<0 ||
-      ObjectFind(0,"NQ_ZoomIn")<0 || ObjectFind(0,"NQ_ZoomOut")<0 ||
-      ObjectFind(0,"NQ_Minimize")<0)
+   if(ObjectFind(0,"NQ_Brand")<0 || ObjectFind(0,"NQ_Active")<0 ||
+      ObjectFind(0,"NQ_ZoomIn")<0 || ObjectFind(0,"NQ_ZoomOut")<0)
       return;
 
-   int panelX=(int)ObjectGetInteger(0,"NQ_Main",OBJPROP_XDISTANCE);
-   int panelW=(int)ObjectGetInteger(0,"NQ_Main",OBJPROP_XSIZE);
-   int outWidth=(int)ObjectGetInteger(0,"NQ_ZoomOut",OBJPROP_XSIZE);
-   int inWidth=(int)ObjectGetInteger(0,"NQ_ZoomIn",OBJPROP_XSIZE);
-   int minWidth=(int)ObjectGetInteger(0,"NQ_Minimize",OBJPROP_XSIZE);
-   int buttonGap=NQScaleX(4);
-   int controlsWidth=outWidth+inWidth+minWidth+2*buttonGap;
-   int controlsLeft=panelX+(panelW-controlsWidth)/2;
+   int brandLeft=(int)ObjectGetInteger(0,"NQ_Brand",OBJPROP_XDISTANCE);
+   int brandWidth=(int)ObjectGetInteger(0,"NQ_Brand",OBJPROP_XSIZE);
+   int activeRight=(int)ObjectGetInteger(0,"NQ_Active",OBJPROP_XDISTANCE);
+   int activeWidth=(int)ObjectGetInteger(0,"NQ_Active",OBJPROP_XSIZE);
 
-   // Keep the centered group clear of the right-aligned status caption on narrow panels.
-   int statusWidth=0;
-   string statusText=ObjectGetString(0,"NQ_Active",OBJPROP_TEXT);
-   int statusFont=(int)ObjectGetInteger(0,"NQ_Active",OBJPROP_FONTSIZE);
-   if(TextSetFont("Tahoma",statusFont,FW_BOLD))
-   {
-      uint measuredWidth=0,measuredHeight=0;
-      if(TextGetSize(statusText,measuredWidth,measuredHeight))
-         statusWidth=(int)measuredWidth;
-   }
-   int statusRight=(int)ObjectGetInteger(0,"NQ_Active",OBJPROP_XDISTANCE);
-   int statusLeft=statusRight-statusWidth;
-   int safeRight=statusLeft-NQScaleX(6);
-   if(controlsLeft+controlsWidth>safeRight)
-      controlsLeft=safeRight-controlsWidth;
+   int gapLeft=brandLeft+brandWidth;
+   int gapRight=activeRight-activeWidth;
+   int gapWidth=gapRight-gapLeft;
+   int buttonWidth=(int)ObjectGetInteger(0,"NQ_ZoomIn",OBJPROP_XSIZE);
+   int buttonGap=NQScaleX(8);
+   int controlsWidth=(2*buttonWidth)+buttonGap;
+   if(gapWidth<=controlsWidth)
+      return;
 
-   int safeLeft=panelX+NQScaleX(6);
-   if(controlsLeft<safeLeft)
-      controlsLeft=safeLeft;
-
-   ObjectSetInteger(0,"NQ_ZoomOut",OBJPROP_XDISTANCE,controlsLeft);
-   ObjectSetInteger(0,"NQ_ZoomIn",OBJPROP_XDISTANCE,controlsLeft+outWidth+buttonGap);
-   ObjectSetInteger(0,"NQ_Minimize",OBJPROP_XDISTANCE,
-                    controlsLeft+outWidth+buttonGap+inWidth+buttonGap);
+   int controlsLeft=gapLeft+(gapWidth-controlsWidth)/2;
+   ObjectSetInteger(0,"NQ_ZoomIn",OBJPROP_XDISTANCE,controlsLeft);
+   ObjectSetInteger(0,"NQ_ZoomOut",OBJPROP_XDISTANCE,controlsLeft+buttonWidth+buttonGap);
 }
 
 void NQREXUpdateControlHeader()
@@ -5259,214 +5210,173 @@ void NQCreatePanel()
 {
    int px = 10;
    int py = 10;
-   double requestedScale=NQPanelZoom*NQPanelDpiScale*NQPanelAutoScale;
-   NQPanelEffectiveScale=MathMax(0.35,MathMin(2.40,requestedScale));
-   int panelW=(int)MathRound(320.0*NQPanelEffectiveScale);
-   int panelH=(int)MathRound(424.0*NQPanelEffectiveScale);
+   int panelW = (int)MathRound(420.0*NQPanelZoom*NQPanelDpiScale*NQPanelAutoScale);
+   int panelH = (int)MathRound(820.0*NQPanelZoom*NQPanelDpiScale*NQPanelAutoScale);
 
-   // Geometry and fonts share the same effective scale so text never drifts from its box.
-   NQPanelScaleX=(double)panelW/320.0;
-   NQPanelScaleY=(double)panelH/424.0;
-
-   int pad=NQScaleX(12);
-   int right=px+panelW-pad;
+   // Preserve dashboard proportions using the same single DPI conversion as the panel.
+   NQPanelScaleX=(double)panelW/440.0;
+   NQPanelScaleY=(660.0/412.0)*NQPanelDpiScale*NQPanelAutoScale;
 
    NQCreateRect("NQ_Main",px,py,panelW,panelH,NQ_BG,NQ_BORDER);
 
-   // Header: accent bar + brand, zoom controls centered between brand and live status.
-   NQCreateRect("NQ_HeaderAccent",px+pad,py+NQScaleY(11),NQScaleX(3),NQScaleY(16),NQ_PURPLE,NQ_PURPLE);
-   ObjectSetInteger(0,"NQ_HeaderAccent",OBJPROP_ZORDER,2);
-   NQCreateLabel("NQ_Brand",px+pad+NQScaleX(8),py+NQScaleY(9),"NQ REX",NQScaleFont(13),NQ_PURPLE,true);
-   ObjectSetString(0,"NQ_Brand",OBJPROP_FONT,"Tahoma");
-   int zoomButtonW=NQScaleX(28);
-   int minButtonW=NQScaleX(20);
-   int zoomGap=NQScaleX(4);
-   int zoomGroupW=2*zoomButtonW+minButtonW+2*zoomGap;
-   int zoomLeft=px+(panelW-zoomGroupW)/2;
-   NQCreateButton("NQ_ZoomOut",zoomLeft,py+NQScaleY(10),zoomButtonW,NQScaleY(18),"🔍−",NQ_TEXT,C'43,33,64',C'78,58,112',NQScaleFont(8));
-   ObjectSetString(0,"NQ_ZoomOut",OBJPROP_FONT,"Segoe UI Symbol");
-   NQCreateButton("NQ_ZoomIn",zoomLeft+zoomButtonW+zoomGap,py+NQScaleY(10),zoomButtonW,NQScaleY(18),"🔍+",NQ_TEXT,C'43,33,64',C'78,58,112',NQScaleFont(8));
-   ObjectSetString(0,"NQ_ZoomIn",OBJPROP_FONT,"Segoe UI Symbol");
-   NQCreateButton("NQ_Minimize",zoomLeft+2*zoomButtonW+2*zoomGap,py+NQScaleY(10),
-                  minButtonW,NQScaleY(18),NQPanelMinimized?"□":"—",
-                  NQ_TEXT,C'43,33,64',C'78,58,112',NQScaleFont(10));
-   NQCreateRightLabel("NQ_Active",right,py+NQScaleY(12),"● ACTIVE",NQScaleFont(7),NQ_GREEN,true);
+   // Header
+   NQCreateLabel("NQ_Brand",px+NQScaleX(20),py+NQScaleY(20),"NQ REX",NQScaleFont(10),NQ_PURPLE,true);
+    ObjectSetString(0,"NQ_Brand",OBJPROP_FONT,"Tahoma");
+   NQCreateButton("NQ_ZoomIn",px+NQScaleX(300),py+NQScaleY(13),NQScaleX(24),NQScaleY(20),"+",NQ_TEXT,C'48,43,62',C'104,88,133',NQScaleFont(8));
+   NQCreateButton("NQ_ZoomOut",px+NQScaleX(330),py+NQScaleY(13),NQScaleX(24),NQScaleY(20),"-",NQ_TEXT,C'48,43,62',C'104,88,133',NQScaleFont(8));
+   NQCreateRightLabel("NQ_Active",px+NQScaleX(420),py+NQScaleY(20),"● ACTIVE",NQScaleFont(8),NQ_GREEN,true);
    NQREXUpdateControlHeader();
-   NQCreateLabel("NQ_Subtitle",px+pad+NQScaleX(8),py+NQScaleY(28),"NASDAQ ALGORITHMIC SYSTEM",NQFontLabel(),NQ_MUTED,false);
-   NQCreateRect("NQ_Div1",px+pad,py+NQScaleY(47),panelW-2*pad,MathMax(1,NQScaleY(1)),NQ_BORDER,NQ_BORDER);
+   NQCreateLabel("NQ_Subtitle",px+NQScaleX(20),py+NQScaleY(43),"NASDAQ ALGORITHMIC SYSTEM",NQScaleFont(7),NQ_MUTED,false);
+   NQCreateRect("NQ_Div1",px+NQScaleX(20),py+NQScaleY(58),NQScaleX(400),MathMax(1,NQScaleY(1)),NQ_BORDER,NQ_BORDER);
 
    // Symbol / timeframe row
-   NQCreateLabel("NQ_SymbolLabel",px+pad,py+NQScaleY(54),"SYMBOL / TF",NQScaleFont(6),NQ_MUTED,false);
-   NQCreateRightLabel("NQ_Symbol",right,py+NQScaleY(53),_Symbol+"  |  "+EnumToString(_Period),NQScaleFont(7),NQ_TEXT,true);
+   NQCreateLabel("NQ_SymbolLabel",px+NQScaleX(20),py+NQScaleY(68),"SYMBOL / TF",NQScaleFont(7),NQ_MUTED,false);
+   NQCreateRightLabel("NQ_Symbol",px+NQScaleX(420),py+NQScaleY(68),_Symbol+"  |  "+EnumToString(_Period),NQScaleFont(8),NQ_TEXT,true);
+   NQCreateRect("NQ_Div2",px+NQScaleX(20),py+NQScaleY(88),NQScaleX(400),MathMax(1,NQScaleY(1)),NQ_BORDER,NQ_BORDER);
 
-   if(NQPanelMinimized)
-   {
-      ObjectSetInteger(0,"NQ_Main",OBJPROP_YSIZE,NQScaleY(70));
-      ObjectSetString(0,"NQ_Minimize",OBJPROP_TEXT,"□");
-      return;
-   }
-
-   NQCreateRect("NQ_Div2",px+pad,py+NQScaleY(70),panelW-2*pad,MathMax(1,NQScaleY(1)),NQ_BORDER,NQ_BORDER);
-
-   // Four compact statistic cards with a colored top accent.
-   int cardY=py+NQScaleY(78);
-   int cardH=NQScaleY(44);
-   int cardGap=NQScaleX(5);
-   int cardW=(panelW-2*pad-3*cardGap)/4;
-   int startX=px+pad;
+   // Four equal statistic cards; Today P/L remains in EA Performance below.
+   int cardY = py+NQScaleY(98);
+   int cardW = NQScaleX(94);
+   int cardH = NQScaleY(52);
+   int cardGap = NQScaleX(8);
+   int startX = px + NQScaleX(20);
 
    string cardTitles[4] = {"BALANCE","EQUITY","LIVE SPREAD","LOT SIZE"};
    string cardBase[4]   = {"NQ_CardBalance","NQ_CardEquity","NQ_CardSpread","NQ_CardLots"};
    string cardValue[4]  = {"NQ_ValueBalance","NQ_ValueEquity","NQ_ValueSpread","NQ_ValueLots"};
-   color  cardAccent[4] = {NQ_PURPLE,NQ_BLUE,NQ_GREEN,NQ_ORANGE};
 
    for(int i=0;i<4;i++)
    {
-      int cx=startX+i*(cardW+cardGap);
+      int cx = startX + i*(cardW+cardGap);
       NQCreateRect(cardBase[i],cx,cardY,cardW,cardH,NQ_CARD,NQ_BORDER);
-      NQCreateRect("NQ_CardAccent"+IntegerToString(i),cx,cardY,cardW,MathMax(1,NQScaleY(2)),cardAccent[i],cardAccent[i]);
-      ObjectSetInteger(0,"NQ_CardAccent"+IntegerToString(i),OBJPROP_ZORDER,2);
-      NQCreateLabel("NQ_Title"+IntegerToString(i),cx+NQScaleX(5),cardY+NQScaleY(8),cardTitles[i],NQFontLabel(),NQ_MUTED,false);
-      NQCreateCenterLabel(cardValue[i],cx+cardW/2,cardY+NQScaleY(30),"--",NQFontCardValue(),NQ_TEXT,true);
+      NQCreateLabel("NQ_Title"+IntegerToString(i),cx+NQScaleX(5),cardY+NQScaleY(9),cardTitles[i],NQScaleFont(6),NQ_MUTED,false);
+      NQCreateLabel(cardValue[i],cx+NQScaleX(5),cardY+NQScaleY(27),"--",NQScaleFont(9),NQ_TEXT,true);
    }
 
-   int colY=cardY+cardH+NQScaleY(7);
-   NQCreateRect("NQ_Div3",px+pad,colY,panelW-2*pad,MathMax(1,NQScaleY(1)),NQ_BORDER,NQ_BORDER);
+   int colY = cardY + cardH + NQScaleY(10);
+   NQCreateRect("NQ_Div3",px+NQScaleX(20),colY,NQScaleX(400),MathMax(1,NQScaleY(1)),NQ_BORDER,NQ_BORDER);
 
    // Balanced two-column information area
-   int sectionY=colY+NQScaleY(8);
-   int colGap=NQScaleX(8);
-   int colW=(panelW-2*pad-colGap)/2;
-   int leftX=px+pad;
-   int rx=leftX+colW+colGap;
-   int sectionH=NQScaleY(156);
-   NQProgressBarWidth=colW-NQScaleX(20);
+   int sectionY = colY + NQScaleY(10);
+   int colW = NQScaleX(194);
+   int leftX = px+NQScaleX(20);
+   int rx = px+NQScaleX(226);
+   int sectionH = NQScaleY(190);
+   int monitorH = NQScaleY(190);
 
    NQCreateRect("NQ_PerformanceCard",leftX,sectionY,colW,sectionH,NQ_CARD,NQ_BORDER);
-   NQCreateRect("NQ_PerfAccent",leftX,sectionY,colW,MathMax(1,NQScaleY(2)),NQ_PURPLE,NQ_PURPLE);
-   ObjectSetInteger(0,"NQ_PerfAccent",OBJPROP_ZORDER,2);
-   NQCreateLabel("NQ_PerformanceTitle",leftX+NQScaleX(10),sectionY+NQScaleY(9),"EA PERFORMANCE",NQFontSectionTitle(),NQ_PURPLE,true);
+   NQCreateLabel("NQ_PerformanceTitle",leftX+NQScaleX(12),sectionY+NQScaleY(10),"EA PERFORMANCE",NQScaleFont(8),NQ_PURPLE,true);
 
-   int rowStart = sectionY + NQScaleY(28);
-   int rowPitch = NQScaleY(15);
+   int rowStart = sectionY + NQScaleY(34);
+   int rowPitch = NQScaleY(18);
 
-   NQCreateLabel("NQ_PerfLabel1",leftX+NQScaleX(10),rowStart+0*rowPitch,"Today's Trades",NQScaleFont(6),NQ_TEXT,false);
-   NQCreateRightLabel("NQ_PerfValue1",leftX+colW-NQScaleX(10),rowStart+0*rowPitch,"--",NQFontValue(),NQ_TEXT,true);
-   NQCreateLabel("NQ_PerfLabel2",leftX+NQScaleX(10),rowStart+1*rowPitch,"Today P/L",NQScaleFont(6),NQ_TEXT,false);
-   NQCreateRightLabel("NQ_PerfValue2",leftX+colW-NQScaleX(10),rowStart+1*rowPitch,"--",NQFontValue(),NQ_TEXT,true);
-   NQCreateLabel("NQ_PerfLabel3",leftX+NQScaleX(10),rowStart+2*rowPitch,"Floating P/L",NQScaleFont(6),NQ_TEXT,false);
-   NQCreateRightLabel("NQ_PerfValue3",leftX+colW-NQScaleX(10),rowStart+2*rowPitch,"--",NQFontValue(),NQ_TEXT,true);
-   NQCreateLabel("NQ_PerfLabel4",leftX+NQScaleX(10),rowStart+3*rowPitch,"Symbol P/L",NQScaleFont(6),NQ_TEXT,false);
-   NQCreateRightLabel("NQ_PerfValue4",leftX+colW-NQScaleX(10),rowStart+3*rowPitch,"--",NQFontValue(),NQ_TEXT,true);
-   NQCreateLabel("NQ_PerfLabel5",leftX+NQScaleX(10),rowStart+4*rowPitch,"Win Rate",NQScaleFont(6),NQ_TEXT,false);
-   NQCreateRightLabel("NQ_PerfValue5",leftX+colW-NQScaleX(10),rowStart+4*rowPitch,"--",NQFontValue(),NQ_TEXT,true);
-   NQCreateLabel("NQ_PerfLabel6",leftX+NQScaleX(10),rowStart+5*rowPitch,"Profit Factor",NQScaleFont(6),NQ_TEXT,false);
-   NQCreateRightLabel("NQ_PerfValue6",leftX+colW-NQScaleX(10),rowStart+5*rowPitch,"--",NQFontValue(),NQ_TEXT,true);
-   NQCreateLabel("NQ_PerfLabel7",leftX+NQScaleX(10),rowStart+6*rowPitch,"TP MODE",NQScaleFont(6),NQ_TEXT,false);
-   NQCreateRightLabel("NQ_PerfValue7",leftX+colW-NQScaleX(10),rowStart+6*rowPitch,"--",NQFontValue(),NQ_TEXT,true);
+   NQCreateLabel("NQ_PerfLabel1",leftX+NQScaleX(12),rowStart+0*rowPitch,"Today's Trades",NQScaleFont(7),NQ_TEXT,false);
+   NQCreateRightLabel("NQ_PerfValue1",leftX+colW-NQScaleX(12),rowStart+0*rowPitch,"--",NQScaleFont(7),NQ_TEXT,true);
+   NQCreateLabel("NQ_PerfLabel2",leftX+NQScaleX(12),rowStart+1*rowPitch,"Today P/L",NQScaleFont(7),NQ_TEXT,false);
+   NQCreateRightLabel("NQ_PerfValue2",leftX+colW-NQScaleX(12),rowStart+1*rowPitch,"--",NQScaleFont(7),NQ_TEXT,true);
+   NQCreateLabel("NQ_PerfLabel3",leftX+NQScaleX(12),rowStart+2*rowPitch,"Floating P/L",NQScaleFont(7),NQ_TEXT,false);
+   NQCreateRightLabel("NQ_PerfValue3",leftX+colW-NQScaleX(12),rowStart+2*rowPitch,"--",NQScaleFont(7),NQ_TEXT,true);
+   NQCreateLabel("NQ_PerfLabel4",leftX+NQScaleX(12),rowStart+3*rowPitch,"Symbol P/L",NQScaleFont(7),NQ_TEXT,false);
+   NQCreateRightLabel("NQ_PerfValue4",leftX+colW-NQScaleX(12),rowStart+3*rowPitch,"--",NQScaleFont(7),NQ_TEXT,true);
+   NQCreateLabel("NQ_PerfLabel5",leftX+NQScaleX(12),rowStart+4*rowPitch,"Win Rate",NQScaleFont(7),NQ_TEXT,false);
+   NQCreateRightLabel("NQ_PerfValue5",leftX+colW-NQScaleX(12),rowStart+4*rowPitch,"--",NQScaleFont(7),NQ_TEXT,true);
+   NQCreateLabel("NQ_PerfLabel6",leftX+NQScaleX(12),rowStart+5*rowPitch,"Profit Factor",NQScaleFont(7),NQ_TEXT,false);
+   NQCreateRightLabel("NQ_PerfValue6",leftX+colW-NQScaleX(12),rowStart+5*rowPitch,"--",NQScaleFont(7),NQ_TEXT,true);
+   NQCreateLabel("NQ_PerfLabel7",leftX+NQScaleX(12),rowStart+6*rowPitch,"TP MODE",NQScaleFont(7),NQ_TEXT,false);
+   NQCreateRightLabel("NQ_PerfValue7",leftX+colW-NQScaleX(12),rowStart+6*rowPitch,"--",NQScaleFont(7),NQ_TEXT,true);
 
    // Daily profit usage is placed at the bottom of EA PERFORMANCE only.
-   int profitBarLabelY=sectionY+NQScaleY(132);
-   int profitBarY=sectionY+NQScaleY(144);
-   int profitBarH=MathMax(4,NQScaleY(4));
-   int profitBarX=leftX+NQScaleX(10);
-   int profitBarW=NQProgressBarWidth;
+   int profitBarLabelY=sectionY+NQScaleY(160);
+   int profitBarY=sectionY+NQScaleY(178);
+   int profitBarH=MathMax(5,NQScaleY(6));
+   int profitBarX=leftX+NQScaleX(12);
+   int profitBarW=colW-NQScaleX(24);
    NQCreateLabel("NQ_ProfitBarLabel",profitBarX,profitBarLabelY,"PROFIT USAGE",NQScaleFont(6),NQ_MUTED,true);
-   NQCreateRightLabel("NQ_ProfitBarValue",leftX+colW-NQScaleX(10),profitBarLabelY,"--",NQFontValue(),NQ_GREEN,true);
-   NQCreateRect("NQ_ProfitTrack",profitBarX,profitBarY,profitBarW,profitBarH,NQ_TRACK,NQ_TRACK);
+   NQCreateRightLabel("NQ_ProfitBarValue",leftX+colW-NQScaleX(12),profitBarLabelY,"--",NQScaleFont(6),NQ_GREEN,true);
+   NQCreateRect("NQ_ProfitTrack",profitBarX,profitBarY,profitBarW,profitBarH,C'72,60,88',C'72,60,88');
    NQCreateRect("NQ_ProfitFill",profitBarX,profitBarY,1,profitBarH,NQ_GREEN,NQ_GREEN);
 
-   NQCreateRect("NQ_MonitorCard",rx,sectionY,colW,sectionH,NQ_CARD,NQ_BORDER);
-   NQCreateRect("NQ_MonitorAccent",rx,sectionY,colW,MathMax(1,NQScaleY(2)),NQ_BLUE,NQ_BLUE);
-   ObjectSetInteger(0,"NQ_MonitorAccent",OBJPROP_ZORDER,2);
-   NQCreateLabel("NQ_MonitorTitle",rx+NQScaleX(10),sectionY+NQScaleY(9),"SYSTEM MONITOR",NQFontSectionTitle(),NQ_BLUE,true);
+   NQCreateRect("NQ_MonitorCard",rx,sectionY,colW,monitorH,NQ_CARD,NQ_BORDER);
+   NQCreateLabel("NQ_MonitorTitle",rx+NQScaleX(12),sectionY+NQScaleY(10),"SYSTEM MONITOR",NQScaleFont(8),NQ_PURPLE,true);
 
-   int monitorRowStart = sectionY + NQScaleY(28);
-   int monitorRowPitch = NQScaleY(16);
-   NQCreateLabel("NQ_MonitorLabel1",rx+NQScaleX(10),monitorRowStart+0*monitorRowPitch,"Connection",NQScaleFont(6),NQ_TEXT,false);
-   NQCreateRightLabel("NQ_MonitorValue1",rx+colW-NQScaleX(10),monitorRowStart+0*monitorRowPitch,"--",NQFontValue(),NQ_GREEN,true);
-   NQCreateLabel("NQ_MonitorLabel2",rx+NQScaleX(10),monitorRowStart+1*monitorRowPitch,"License",NQScaleFont(6),NQ_TEXT,false);
-   NQCreateRightLabel("NQ_MonitorValue2",rx+colW-NQScaleX(10),monitorRowStart+1*monitorRowPitch,"--",NQFontValue(),NQ_GREEN,true);
-   NQCreateLabel("NQ_MonitorLabel3",rx+NQScaleX(10),monitorRowStart+2*monitorRowPitch,"Indicator",NQScaleFont(6),NQ_TEXT,false);
-   NQCreateRightLabel("NQ_MonitorValue3",rx+colW-NQScaleX(10),monitorRowStart+2*monitorRowPitch,"--",NQFontValue(),NQ_GREEN,true);
-   NQCreateLabel("NQ_MonitorLabel4",rx+NQScaleX(10),monitorRowStart+3*monitorRowPitch,"Risk Protection",NQScaleFont(6),NQ_TEXT,false);
-   NQCreateRightLabel("NQ_MonitorValue4",rx+colW-NQScaleX(10),monitorRowStart+3*monitorRowPitch,"--",NQFontValue(),NQ_ORANGE,true);
+   int monitorRowStart = sectionY + NQScaleY(34);
+   int monitorRowPitch = NQScaleY(22);
+   NQCreateLabel("NQ_MonitorLabel1",rx+NQScaleX(12),monitorRowStart+0*monitorRowPitch,"Connection",NQScaleFont(4),NQ_TEXT,false);
+   NQCreateRightLabel("NQ_MonitorValue1",rx+colW-NQScaleX(12),monitorRowStart+0*monitorRowPitch,"--",NQScaleFont(4),NQ_GREEN,true);
+   NQCreateLabel("NQ_MonitorLabel2",rx+NQScaleX(12),monitorRowStart+1*monitorRowPitch,"License",NQScaleFont(4),NQ_TEXT,false);
+   NQCreateRightLabel("NQ_MonitorValue2",rx+colW-NQScaleX(12),monitorRowStart+1*monitorRowPitch,"--",NQScaleFont(4),NQ_GREEN,true);
+   NQCreateLabel("NQ_MonitorLabel3",rx+NQScaleX(12),monitorRowStart+2*monitorRowPitch,"Indicator",NQScaleFont(4),NQ_TEXT,false);
+   NQCreateRightLabel("NQ_MonitorValue3",rx+colW-NQScaleX(12),monitorRowStart+2*monitorRowPitch,"--",NQScaleFont(4),NQ_GREEN,true);
+   NQCreateLabel("NQ_MonitorLabel4",rx+NQScaleX(12),monitorRowStart+3*monitorRowPitch,"Risk Protection",NQScaleFont(4),NQ_TEXT,false);
+   NQCreateRightLabel("NQ_MonitorValue4",rx+colW-NQScaleX(12),monitorRowStart+3*monitorRowPitch,"--",NQScaleFont(4),NQ_ORANGE,true);
 
    // Loss labels follow the same vertical rhythm as the system monitor rows.
-   int moneyY = sectionY + NQScaleY(94);
-   int percentY = sectionY + NQScaleY(109);
-   NQCreateLabel("NQ_RiskMoneyLabel",rx+NQScaleX(10),moneyY,"Money Limit",NQScaleFont(6),NQ_TEXT,false);
-   NQCreateRightLabel("NQ_RiskMoneyValue",rx+colW-NQScaleX(10),moneyY,"--",NQFontValue(),NQ_TEXT,true);
-   NQCreateLabel("NQ_RiskPercentLabel",rx+NQScaleX(10),percentY,"Percentage Limit",NQScaleFont(6),NQ_TEXT,false);
-   NQCreateRightLabel("NQ_RiskPercentValue",rx+colW-NQScaleX(10),percentY,"--",NQFontValue(),NQ_TEXT,true);
+   int moneyY = sectionY + NQScaleY(122);
+   int percentY = sectionY + NQScaleY(144);
+   NQCreateLabel("NQ_RiskMoneyLabel",rx+NQScaleX(12),moneyY,"Money Limit",NQScaleFont(6),NQ_TEXT,false);
+   NQCreateRightLabel("NQ_RiskMoneyValue",rx+colW-NQScaleX(12),moneyY,"--",NQScaleFont(7),NQ_TEXT,true);
+   NQCreateLabel("NQ_RiskPercentLabel",rx+NQScaleX(12),percentY,"Percentage Limit",NQScaleFont(6),NQ_TEXT,false);
+   NQCreateRightLabel("NQ_RiskPercentValue",rx+colW-NQScaleX(12),percentY,"--",NQScaleFont(7),NQ_TEXT,true);
 
-   int barLabelY = sectionY + NQScaleY(132);
-   NQCreateLabel("NQ_RiskBarLabel",rx+NQScaleX(10),barLabelY,"LOSS USAGE",NQScaleFont(6),NQ_MUTED,true);
-   int barY = sectionY + NQScaleY(144);
-   int barH = MathMax(4,NQScaleY(4));
-   int barX = rx+NQScaleX(10);
-   int barW = NQProgressBarWidth;
-   NQCreateRect("NQ_RiskTrack",barX,barY,barW,barH,NQ_TRACK,NQ_TRACK);
+   int barLabelY = sectionY + NQScaleY(160);
+   NQCreateLabel("NQ_RiskBarLabel",rx+NQScaleX(12),barLabelY,"LOSS USAGE",NQScaleFont(6),NQ_MUTED,true);
+   int barY = sectionY + NQScaleY(178);
+   int barH = MathMax(5,NQScaleY(6));
+   int barX = rx+NQScaleX(12);
+   int barW = colW-NQScaleX(24);
+   NQCreateRect("NQ_RiskTrack",barX,barY,barW,barH,C'72,60,88',C'72,60,88');
    NQCreateRect("NQ_RiskFill",barX,barY,1,barH,NQ_PURPLE,NQ_PURPLE);
 
    // Full-width account history section, aligned beneath both upper columns.
-   int accountX=px+pad;
-   int accountY=sectionY+sectionH+NQScaleY(8);
-   int accountW=panelW-2*pad;
-   int accountH=NQScaleY(75);
+   int accountX=px+NQScaleX(20);
+   int accountY=sectionY+monitorH+NQScaleY(10);
+   int accountW=NQScaleX(400);
+   int accountH=NQScaleY(92);
    NQCreateRect("NQ_AccountPerformanceCard",accountX,accountY,accountW,accountH,NQ_CARD,NQ_BORDER);
-   NQCreateRect("NQ_AccountAccent",accountX,accountY,accountW,MathMax(1,NQScaleY(2)),NQ_PURPLE,NQ_PURPLE);
-   ObjectSetInteger(0,"NQ_AccountAccent",OBJPROP_ZORDER,2);
-   NQCreateLabel("NQ_AccountPerformanceTitle",accountX+NQScaleX(10),accountY+NQScaleY(6),
-                 "ACCOUNT PERFORMANCE",NQFontSectionTitle(),NQ_PURPLE,true);
+   NQCreateLabel("NQ_AccountPerformanceTitle",accountX+NQScaleX(12),accountY+NQScaleY(7),
+                 "ACCOUNT PERFORMANCE",NQScaleFont(7),NQ_PURPLE,true);
 
-   int accountLabelY1=accountY+NQScaleY(19);
-   int accountValueY1=accountY+NQScaleY(32);
-   int accountLabelY2=accountY+NQScaleY(48);
-   int accountValueY2=accountY+NQScaleY(60);
-   int accountCol1=accountX+NQScaleX(10);
-   int accountCol2=accountX+accountW/3;
-   int accountCol3=accountX+(2*accountW)/3;
-   int accountColW=accountW/3;
-   int accountCenter1=accountX+accountColW/2;
-   int accountCenter2=accountX+accountColW+accountColW/2;
-   int accountCenter3=accountX+2*accountColW+accountColW/2;
+   int accountLabelY1=accountY+NQScaleY(27);
+   int accountValueY1=accountY+NQScaleY(39);
+   int accountLabelY2=accountY+NQScaleY(59);
+   int accountValueY2=accountY+NQScaleY(71);
+   int accountCol1=accountX+NQScaleX(12);
+   int accountCol2=accountX+NQScaleX(139);
+   int accountCol3=accountX+NQScaleX(266);
 
-   NQCreateLabel("NQ_AccountTradesLabel",accountCol1,accountLabelY1,"Closed Trades",NQFontLabel(),NQ_MUTED,false);
-   NQCreateCenterTopLabel("NQ_AccountTradesValue",accountCenter1,accountValueY1,"--",NQFontValue(),NQ_TEXT,true);
-   NQCreateLabel("NQ_AccountNetLabel",accountCol2,accountLabelY1,"Net P/L",NQFontLabel(),NQ_MUTED,false);
-   NQCreateCenterTopLabel("NQ_AccountNetValue",accountCenter2,accountValueY1,"--",NQFontValue(),NQ_TEXT,true);
-   NQCreateLabel("NQ_AccountWinRateLabel",accountCol3,accountLabelY1,"Win Rate",NQFontLabel(),NQ_MUTED,false);
-   NQCreateCenterTopLabel("NQ_AccountWinRateValue",accountCenter3,accountValueY1,"--",NQFontValue(),NQ_TEXT,true);
+   NQCreateLabel("NQ_AccountTradesLabel",accountCol1,accountLabelY1,"Closed Trades",NQScaleFont(5),NQ_MUTED,false);
+   NQCreateLabel("NQ_AccountTradesValue",accountCol1,accountValueY1,"--",NQScaleFont(7),NQ_TEXT,true);
+   NQCreateLabel("NQ_AccountNetLabel",accountCol2,accountLabelY1,"Net P/L",NQScaleFont(5),NQ_MUTED,false);
+   NQCreateLabel("NQ_AccountNetValue",accountCol2,accountValueY1,"--",NQScaleFont(7),NQ_TEXT,true);
+   NQCreateLabel("NQ_AccountWinRateLabel",accountCol3,accountLabelY1,"Win Rate",NQScaleFont(5),NQ_MUTED,false);
+   NQCreateLabel("NQ_AccountWinRateValue",accountCol3,accountValueY1,"--",NQScaleFont(7),NQ_TEXT,true);
 
-   NQCreateLabel("NQ_AccountFactorLabel",accountCol1,accountLabelY2,"Profit Factor",NQFontLabel(),NQ_MUTED,false);
-   NQCreateCenterTopLabel("NQ_AccountFactorValue",accountCenter1,accountValueY2,"--",NQFontValue(),NQ_TEXT,true);
-   NQCreateLabel("NQ_AccountWinsLabel",accountCol2,accountLabelY2,"Wins",NQFontLabel(),NQ_MUTED,false);
-   NQCreateCenterTopLabel("NQ_AccountWinsValue",accountCenter2,accountValueY2,"--",NQFontValue(),NQ_GREEN,true);
-   NQCreateLabel("NQ_AccountLossesLabel",accountCol3,accountLabelY2,"Losses",NQFontLabel(),NQ_MUTED,false);
-   NQCreateCenterTopLabel("NQ_AccountLossesValue",accountCenter3,accountValueY2,"--",NQFontValue(),NQ_RED,true);
+   NQCreateLabel("NQ_AccountFactorLabel",accountCol1,accountLabelY2,"Profit Factor",NQScaleFont(5),NQ_MUTED,false);
+   NQCreateLabel("NQ_AccountFactorValue",accountCol1,accountValueY2,"--",NQScaleFont(7),NQ_TEXT,true);
+   NQCreateLabel("NQ_AccountWinsLabel",accountCol2,accountLabelY2,"Wins",NQScaleFont(5),NQ_MUTED,false);
+   NQCreateLabel("NQ_AccountWinsValue",accountCol2,accountValueY2,"--",NQScaleFont(7),NQ_GREEN,true);
+   NQCreateLabel("NQ_AccountLossesLabel",accountCol3,accountLabelY2,"Losses",NQScaleFont(5),NQ_MUTED,false);
+   NQCreateLabel("NQ_AccountLossesValue",accountCol3,accountValueY2,"--",NQScaleFont(7),NQ_RED,true);
 
-   int btnY = accountY + accountH + NQScaleY(8);
-   int buttonGap=NQScaleX(5), buttonH=NQScaleY(24);
-   int buttonW=(panelW-2*pad-2*buttonGap)/3;
-   NQCreateButton("NQ_Play",px+pad,btnY,buttonW,buttonH,"▶ PLAY",C'209,250,229',C'18,110,78',C'18,110,78',NQScaleFont(8));
-   int pauseButtonX=px+pad+buttonW+buttonGap;
+   int btnY = accountY + accountH + NQScaleY(10);
+   int buttonGap=NQScaleX(6), buttonH=NQScaleY(28);
+   int buttonW=(panelW-2*buttonGap)/3;
+   NQCreateButton("NQ_Play",px,btnY,buttonW,buttonH,"▶ PLAY",C'226,255,239',C'34,112,78',C'34,112,78',NQScaleFont(8));
+   int pauseButtonX=px+buttonW+buttonGap;
    // One native button keeps its full hitbox and centers the complete caption.
    NQCreateButton("NQ_Pause",pauseButtonX,btnY,buttonW,buttonH,"||  PAUSE",
-                  C'254,243,199',C'150,100,30',C'150,100,30',NQScaleFont(8));
+                  C'255,246,224',C'151,105,35',C'151,105,35',NQScaleFont(8));
    ObjectDelete(0,"NQ_PauseButtonGlyph");
    ObjectDelete(0,"NQ_PauseButtonCaption");
    ObjectDelete(0,"NQ_PauseButtonGlyph_Bar1");
    ObjectDelete(0,"NQ_PauseButtonGlyph_Bar2");
    ObjectDelete(0,"NQ_PauseCaption");
-   int closeButtonX=pauseButtonX+buttonW+buttonGap;
-   int closeButtonW=px+panelW-pad-closeButtonX;
-   NQCreateButton("NQ_CloseAll",closeButtonX,btnY,closeButtonW,buttonH,"CLOSE ALL",C'254,226,226',C'145,45,58',C'145,45,58',NQScaleFont(8));
+   NQCreateButton("NQ_CloseAll",px+2*(buttonW+buttonGap),btnY,panelW-2*(buttonW+buttonGap),buttonH,"CLOSE ALL",C'255,232,236',C'142,47,62',C'142,47,62',NQScaleFont(8));
 
-   int captionY = btnY + buttonH + NQScaleY(4);
+   int captionY = btnY + NQScaleY(34);
    // Close All affects every open position on this chart symbol.
-   NQCreateLabel("NQ_FooterCaption",px+pad,captionY,"All open positions on current chart symbol",NQScaleFont(5),NQ_MUTED,false);
-   NQCreateRightLabel("NQ_Version",right,captionY,"v1.0 · NQ REX SYSTEM",NQScaleFont(5),NQ_FAINT,false);
+   NQCreateLabel("NQ_FooterCaption",px+NQScaleX(20),captionY,"All open positions on current chart symbol",NQScaleFont(6),NQ_MUTED,false);
+   NQCreateRightLabel("NQ_Version",px+panelW-NQScaleX(20),captionY,"v1.0 · NQ REX SYSTEM",NQScaleFont(6),C'74,68,88',false);
 }
 
 void NQUpdatePanel()
@@ -5479,7 +5389,6 @@ void NQUpdatePanel()
    if(!ShowPanel || SiamoInTestOscuro) return;
    if(ObjectFind(0,"NQ_Main")<0) NQCreatePanel();
    NQREXUpdateControlHeader();
-   if(NQPanelMinimized) return;
 
    double profitSymbol=0.0, profitMagic=0.0, profitChart=0.0;
    CalcolaDati(profitSymbol,profitMagic,profitChart);
@@ -5526,12 +5435,12 @@ void NQUpdatePanel()
    ObjectSetString(0,"NQ_ValueSpread",OBJPROP_TEXT,DoubleToString(spreadPoints,0));
    ObjectSetString(0,"NQ_ValueLots",OBJPROP_TEXT,DoubleToString(LottoDaTradare,2));
 
-   int topCardValueWidth=MathMax(1,NQScaleX(70)-NQScaleX(4));
-   int topCardValueHeight=MathMax(14,NQScaleY(20));
-   NQFitLabelToBox("NQ_ValueBalance",NQFontCardValue(),8,topCardValueWidth,topCardValueHeight);
-   NQFitLabelToBox("NQ_ValueEquity",NQFontCardValue(),8,topCardValueWidth,topCardValueHeight);
-   NQFitLabelToBox("NQ_ValueSpread",NQFontCardValue(),8,topCardValueWidth,topCardValueHeight);
-   NQFitLabelToBox("NQ_ValueLots",NQFontCardValue(),8,topCardValueWidth,topCardValueHeight);
+   int topCardValueWidth=MathMax(1,NQScaleX(94)-NQScaleX(10));
+   int topCardValueHeight=MathMax(1,NQScaleY(22));
+   NQFitLabelToBox("NQ_ValueBalance",NQScaleFont(9),7,topCardValueWidth,topCardValueHeight);
+   NQFitLabelToBox("NQ_ValueEquity",NQScaleFont(9),7,topCardValueWidth,topCardValueHeight);
+   NQFitLabelToBox("NQ_ValueSpread",NQScaleFont(9),7,topCardValueWidth,topCardValueHeight);
+   NQFitLabelToBox("NQ_ValueLots",NQScaleFont(9),7,topCardValueWidth,topCardValueHeight);
 
    ObjectSetString(0,"NQ_PerfValue1",OBJPROP_TEXT,IntegerToString(todayTrades));
    ObjectSetString(0,"NQ_PerfValue2",OBJPROP_TEXT,DoubleToString(todayPL,2));
@@ -5557,15 +5466,6 @@ void NQUpdatePanel()
    ObjectSetString(0,"NQ_AccountFactorValue",OBJPROP_TEXT,accountFactorText);
    ObjectSetString(0,"NQ_AccountWinsValue",OBJPROP_TEXT,IntegerToString(accountWins));
    ObjectSetString(0,"NQ_AccountLossesValue",OBJPROP_TEXT,IntegerToString(accountLosses));
-
-   int accountValueWidth=MathMax(1,NQScaleX(90));
-   int accountValueHeight=MathMax(14,NQScaleY(18));
-   NQFitLabelToBox("NQ_AccountTradesValue",NQFontValue(),8,accountValueWidth,accountValueHeight);
-   NQFitLabelToBox("NQ_AccountNetValue",NQFontValue(),8,accountValueWidth,accountValueHeight);
-   NQFitLabelToBox("NQ_AccountWinRateValue",NQFontValue(),8,accountValueWidth,accountValueHeight);
-   NQFitLabelToBox("NQ_AccountFactorValue",NQFontValue(),8,accountValueWidth,accountValueHeight);
-   NQFitLabelToBox("NQ_AccountWinsValue",NQFontValue(),8,accountValueWidth,accountValueHeight);
-   NQFitLabelToBox("NQ_AccountLossesValue",NQFontValue(),8,accountValueWidth,accountValueHeight);
    ObjectSetInteger(0,"NQ_AccountNetValue",OBJPROP_COLOR,accountNetPL>=0.0?NQ_GREEN:NQ_RED);
 
    bool connected=(bool)TerminalInfoInteger(TERMINAL_CONNECTED);
@@ -5589,21 +5489,20 @@ void NQUpdatePanel()
    double riskRatio=0.0;
    if(MonetaryStopLoss && MaximumMonetaryLoss>0 && profitChart<0.0)
       riskRatio=MathMin(1.0,MathAbs(profitChart)/(double)MaximumMonetaryLoss);
-   int barMaxWidth=(NQProgressBarWidth>0)?NQProgressBarWidth:MathMax(1,NQScaleX(124));
-   int fillWidth=(int)MathRound((double)barMaxWidth*riskRatio);
+   int fillWidth=(int)MathRound(NQScaleX(170)*riskRatio);
    ObjectSetInteger(0,"NQ_RiskFill",OBJPROP_XSIZE,MathMax(1,fillWidth));
-   ObjectSetInteger(0,"NQ_RiskFill",OBJPROP_YSIZE,MathMax(4,NQScaleY(4)));
-   ObjectSetInteger(0,"NQ_RiskTrack",OBJPROP_YSIZE,MathMax(4,NQScaleY(4)));
+   ObjectSetInteger(0,"NQ_RiskFill",OBJPROP_YSIZE,MathMax(5,NQScaleY(6)));
+   ObjectSetInteger(0,"NQ_RiskTrack",OBJPROP_YSIZE,MathMax(5,NQScaleY(6)));
 
    if(DailyProfitProtection && DailyProfitTargetPercent>0.0)
    {
       double profitUsage=NQREXDailyProfitUsagePercent();
-      int profitFillWidth=(int)MathRound((double)barMaxWidth*(profitUsage/100.0));
+      int profitFillWidth=(int)MathRound(NQScaleX(170)*(profitUsage/100.0));
       ObjectSetString(0,"NQ_ProfitBarValue",OBJPROP_TEXT,DoubleToString(profitUsage,0)+"%");
       ObjectSetInteger(0,"NQ_ProfitBarValue",OBJPROP_COLOR,NQREXDailyProfitPercent()>=0.0?NQ_GREEN:NQ_RED);
       ObjectSetInteger(0,"NQ_ProfitFill",OBJPROP_XSIZE,MathMax(1,profitFillWidth));
-      ObjectSetInteger(0,"NQ_ProfitFill",OBJPROP_YSIZE,MathMax(4,NQScaleY(4)));
-      ObjectSetInteger(0,"NQ_ProfitTrack",OBJPROP_YSIZE,MathMax(4,NQScaleY(4)));
+      ObjectSetInteger(0,"NQ_ProfitFill",OBJPROP_YSIZE,MathMax(5,NQScaleY(6)));
+      ObjectSetInteger(0,"NQ_ProfitTrack",OBJPROP_YSIZE,MathMax(5,NQScaleY(6)));
    }
    else
    {
