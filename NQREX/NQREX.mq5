@@ -5348,7 +5348,11 @@ void NQCreatePanel()
       int cx = startX + i*(cardW+cardGap);
       NQCreateRect(cardBase[i],cx,cardY,cardW,cardH,NQ_CARD,NQ_BORDER);
       NQCreateLabel("NQ_Title"+IntegerToString(i),cx+NQScaleX(5),cardY+NQScaleY(9),cardTitles[i],NQScaleFont(6),NQ_MUTED,false);
-      NQCreateLabel(cardValue[i],cx+NQScaleX(5),cardY+NQScaleY(27),"--",NQScaleFont(9),NQ_TEXT,true);
+      // Center Balance and Equity values horizontally without changing card geometry.
+      if(i<2)
+         NQCreateCenterTopLabel(cardValue[i],cx+cardW/2,cardY+NQScaleY(27),"--",NQScaleFont(9),NQ_TEXT,true);
+      else
+         NQCreateLabel(cardValue[i],cx+NQScaleX(5),cardY+NQScaleY(27),"--",NQScaleFont(9),NQ_TEXT,true);
    }
 
    int colY = cardY + cardH + NQScaleY(10);
