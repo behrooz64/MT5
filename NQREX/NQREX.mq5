@@ -4807,6 +4807,11 @@ int NQScaleFont(int value)
    return (int)MathMax(minimumReadableFont,MathRound((double)readableBase*NQPanelEffectiveScale));
 }
 
+int NQFontLabel()        { return NQScaleFont(6); }
+int NQFontValue()        { return MathMax(NQFontLabel()+2,NQScaleFont(8)); }
+int NQFontCardValue()    { return MathMax(NQFontLabel()+4,NQScaleFont(10)); }
+int NQFontSectionTitle() { return MathMax(NQFontLabel()+1,NQScaleFont(9)); }
+
 double NQCalculateAutoScale()
 {
    // MT5 exposes the terminal display DPI. Convert the 96-DPI design baseline
