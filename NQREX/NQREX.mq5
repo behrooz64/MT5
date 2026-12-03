@@ -5372,7 +5372,7 @@ void NQCreatePanel()
    ObjectSetInteger(0,"NQ_HeaderAccent",OBJPROP_ZORDER,2);
    NQCreateLabel("NQ_Brand",px+NQScaleX(28),py+NQScaleY(20),
                  "NQ REX",NQScaleFont(10),NQ_PURPLE,true);
-   ObjectSetString(0,"NQ_Brand",OBJPROP_FONT,"Tahoma");
+   ObjectSetString(0,"NQ_Brand",OBJPROP_FONT,"Tahoma Bold");
 
    // Equal vertical alignment; the positioning helper applies the final horizontal spacing.
    int headerButtonW=NQScaleX(36);
