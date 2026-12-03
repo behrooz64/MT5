@@ -5280,7 +5280,7 @@ void NQREXPositionHeaderZoomControls()
    int maxButtonWidth=(gapWidth-2*buttonGap)/3;
    if(maxButtonWidth<1) return;
 
-   int buttonWidth=(int)MathMin(NQScaleX(28),maxButtonWidth);
+   int buttonWidth=(int)MathMin(NQScaleX(36),maxButtonWidth);
    int minimizeWidth=(int)MathMin(NQScaleX(20),maxButtonWidth);
    int controlsWidth=(2*buttonWidth)+minimizeWidth+(2*buttonGap);
    int controlsLeft=gapLeft+(gapWidth-controlsWidth)/2;
@@ -5360,7 +5360,7 @@ void NQCreatePanel()
    ObjectSetString(0,"NQ_Brand",OBJPROP_FONT,"Tahoma");
 
    // Equal vertical alignment; the positioning helper applies the final horizontal spacing.
-   int headerButtonW=NQScaleX(28);
+   int headerButtonW=NQScaleX(36);
    int headerMinimizeW=NQScaleX(20);
    int headerButtonH=NQScaleY(18);
    int headerButtonY=py+NQScaleY(16);
