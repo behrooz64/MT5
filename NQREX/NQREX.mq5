@@ -24,6 +24,7 @@ int NQPanelLastDPI = 0;
 int NQPanelLastChartWidth = 0;
 int NQPanelLastChartHeight = 0;
 bool NQPanelForceRefresh = false;
+bool NQPanelMinimized = false;
 
 
 input string st ="==Security==";
@@ -612,14 +613,14 @@ void OnChartEvent(const int id,
    // Consistent hover feedback for PLAY, PAUSE and CLOSE ALL.
    if(id == CHARTEVENT_MOUSE_MOVE)
    {
-      string buttonNames[5]={"NQ_ZoomIn","NQ_ZoomOut","NQ_Play","NQ_Pause","NQ_CloseAll"};
-      color normalColors[5]={C'48,43,62',C'48,43,62',C'34,112,78',C'151,105,35',C'142,47,62'};
-      color hoverColors[5]={C'91,70,135',C'91,70,135',C'45,145,100',C'185,130,45',C'180,65,80'};
+      string buttonNames[6]={"NQ_ZoomIn","NQ_ZoomOut","NQ_Minimize","NQ_Play","NQ_Pause","NQ_CloseAll"};
+      color normalColors[6]={C'48,43,62',C'48,43,62',C'48,43,62',C'34,112,78',C'151,105,35',C'142,47,62'};
+      color hoverColors[6]={C'91,70,135',C'91,70,135',C'91,70,135',C'45,145,100',C'185,130,45',C'180,65,80'};
       int mouseX=(int)lparam;
       int mouseY=(int)dparam;
       bool changed=false;
 
-      for(int i=0;i<5;i++)
+      for(int i=0;i<6;i++)
       {
          if(ObjectFind(0,buttonNames[i]) < 0)
             continue;
@@ -663,6 +664,17 @@ void OnChartEvent(const int id,
       NQPanelZoom=MathMax(0.35,NQPanelZoom-0.05);
       NQPanelAutoScale=NQCalculateAutoScale();
       NQPanelForceRefresh=true;
+      NQCreatePanel();
+      NQUpdatePanel();
+      ChartRedraw(0);
+      return;
+   }
+   if(id == CHARTEVENT_OBJECT_CLICK && sparam == "NQ_Minimize")
+   {
+      ObjectSetInteger(0,"NQ_Minimize",OBJPROP_STATE,false);
+      NQPanelMinimized=!NQPanelMinimized;
+      NQPanelForceRefresh=true;
+      ObjectsDeleteAll(0,"NQ_");
       NQCreatePanel();
       NQUpdatePanel();
       ChartRedraw(0);
@@ -5249,7 +5261,8 @@ void NQGetEAHistoryStats(int &trades,double &winRate,double &profitFactor,
 void NQREXPositionHeaderZoomControls()
 {
    if(ObjectFind(0,"NQ_Brand")<0 || ObjectFind(0,"NQ_Active")<0 ||
-      ObjectFind(0,"NQ_ZoomIn")<0 || ObjectFind(0,"NQ_ZoomOut")<0)
+      ObjectFind(0,"NQ_ZoomIn")<0 || ObjectFind(0,"NQ_ZoomOut")<0 ||
+      ObjectFind(0,"NQ_Minimize")<0)
       return;
 
    int brandLeft=(int)ObjectGetInteger(0,"NQ_Brand",OBJPROP_XDISTANCE);
@@ -5261,14 +5274,17 @@ void NQREXPositionHeaderZoomControls()
    int gapRight=activeRight-activeWidth;
    int gapWidth=gapRight-gapLeft;
    int buttonWidth=(int)ObjectGetInteger(0,"NQ_ZoomIn",OBJPROP_XSIZE);
-   int buttonGap=NQScaleX(8);
-   int controlsWidth=(2*buttonWidth)+buttonGap;
+   int minimizeWidth=(int)ObjectGetInteger(0,"NQ_Minimize",OBJPROP_XSIZE);
+   int buttonGap=NQScaleX(7);
+   int controlsWidth=(2*buttonWidth)+minimizeWidth+(2*buttonGap);
    if(gapWidth<=controlsWidth)
       return;
 
    int controlsLeft=gapLeft+(gapWidth-controlsWidth)/2;
    ObjectSetInteger(0,"NQ_ZoomIn",OBJPROP_XDISTANCE,controlsLeft);
    ObjectSetInteger(0,"NQ_ZoomOut",OBJPROP_XDISTANCE,controlsLeft+buttonWidth+buttonGap);
+   ObjectSetInteger(0,"NQ_Minimize",OBJPROP_XDISTANCE,
+                    controlsLeft+buttonWidth+buttonGap+buttonWidth+buttonGap);
 }
 
 void NQREXUpdateControlHeader()
@@ -5322,8 +5338,13 @@ void NQCreatePanel()
    // Header
    NQCreateLabel("NQ_Brand",px+NQScaleX(20),py+NQScaleY(20),"NQ REX",NQScaleFont(10),NQ_PURPLE,true);
     ObjectSetString(0,"NQ_Brand",OBJPROP_FONT,"Tahoma");
-   NQCreateButton("NQ_ZoomIn",px+NQScaleX(300),py+NQScaleY(13),NQScaleX(24),NQScaleY(20),"+",NQ_TEXT,C'48,43,62',C'104,88,133',NQScaleFont(8));
-   NQCreateButton("NQ_ZoomOut",px+NQScaleX(330),py+NQScaleY(13),NQScaleX(24),NQScaleY(20),"-",NQ_TEXT,C'48,43,62',C'104,88,133',NQScaleFont(8));
+   // Three header controls share one row and are centered in the available gap.
+   int headerButtonW=NQScaleX(24);
+   int headerButtonH=NQScaleY(20);
+   int headerButtonY=py+NQScaleY(13);
+   NQCreateButton("NQ_ZoomIn",px+NQScaleX(180),headerButtonY,headerButtonW,headerButtonH,"+",NQ_TEXT,C'48,43,62',C'104,88,133',NQScaleFont(8));
+   NQCreateButton("NQ_ZoomOut",px+NQScaleX(210),headerButtonY,headerButtonW,headerButtonH,"-",NQ_TEXT,C'48,43,62',C'104,88,133',NQScaleFont(8));
+   NQCreateButton("NQ_Minimize",px+NQScaleX(240),headerButtonY,headerButtonW,headerButtonH,"—",NQ_TEXT,C'48,43,62',C'104,88,133',NQScaleFont(10));
    NQCreateRightLabel("NQ_Active",px+NQScaleX(420),py+NQScaleY(20),"● ACTIVE",NQScaleFont(8),NQ_GREEN,true);
    NQREXUpdateControlHeader();
    NQCreateRect("NQ_Div1",px+NQScaleX(20),py+NQScaleY(58),NQScaleX(400),MathMax(1,NQScaleY(1)),NQ_BORDER,NQ_BORDER);
@@ -5332,6 +5353,13 @@ void NQCreatePanel()
    NQCreateLabel("NQ_SymbolLabel",px+NQScaleX(20),py+NQScaleY(68),"SYMBOL / TF",NQScaleFont(7),NQ_MUTED,false);
    NQCreateRightLabel("NQ_Symbol",px+NQScaleX(420),py+NQScaleY(68),_Symbol+"  |  "+EnumToString(_Period),NQScaleFont(8),NQ_TEXT,true);
    NQCreateRect("NQ_Div2",px+NQScaleX(20),py+NQScaleY(88),NQScaleX(400),MathMax(1,NQScaleY(1)),NQ_BORDER,NQ_BORDER);
+
+   if(NQPanelMinimized)
+   {
+      // Preserve the complete header and symbol/timeframe row when collapsed.
+      ObjectSetInteger(0,"NQ_Main",OBJPROP_YSIZE,NQScaleY(98));
+      return;
+   }
 
    // Four equal statistic cards; Today P/L remains in EA Performance below.
    int cardY = py+NQScaleY(98);
@@ -5503,6 +5531,12 @@ void NQUpdatePanel()
    if(!ShowPanel || SiamoInTestOscuro) return;
    if(ObjectFind(0,"NQ_Main")<0) NQCreatePanel();
    NQREXUpdateControlHeader();
+   if(NQPanelMinimized)
+   {
+      if(ObjectFind(0,"NQ_Symbol")>=0)
+         ObjectSetString(0,"NQ_Symbol",OBJPROP_TEXT,_Symbol+"  |  "+EnumToString(_Period));
+      return;
+   }
 
    double profitSymbol=0.0, profitMagic=0.0, profitChart=0.0;
    CalcolaDati(profitSymbol,profitMagic,profitChart);
