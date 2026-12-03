@@ -5342,11 +5342,14 @@ void NQCreatePanel()
    string cardTitles[4] = {"BALANCE","EQUITY","LIVE SPREAD","LOT SIZE"};
    string cardBase[4]   = {"NQ_CardBalance","NQ_CardEquity","NQ_CardSpread","NQ_CardLots"};
    string cardValue[4]  = {"NQ_ValueBalance","NQ_ValueEquity","NQ_ValueSpread","NQ_ValueLots"};
+   color cardAccent[4] = {NQ_PURPLE,NQ_BLUE,NQ_GREEN,NQ_ORANGE};
 
    for(int i=0;i<4;i++)
    {
       int cx = startX + i*(cardW+cardGap);
       NQCreateRect(cardBase[i],cx,cardY,cardW,cardH,NQ_CARD,NQ_BORDER);
+      NQCreateRect("NQ_CardAccent"+IntegerToString(i),cx,cardY,cardW,MathMax(1,NQScaleY(2)),cardAccent[i],cardAccent[i]);
+      ObjectSetInteger(0,"NQ_CardAccent"+IntegerToString(i),OBJPROP_ZORDER,2);
       NQCreateLabel("NQ_Title"+IntegerToString(i),cx+NQScaleX(5),cardY+NQScaleY(9),cardTitles[i],NQScaleFont(6),NQ_MUTED,false);
       // Center Balance and Equity values horizontally without changing card geometry.
       if(i<2)
@@ -5367,6 +5370,8 @@ void NQCreatePanel()
    int monitorH = NQScaleY(190);
 
    NQCreateRect("NQ_PerformanceCard",leftX,sectionY,colW,sectionH,NQ_CARD,NQ_BORDER);
+   NQCreateRect("NQ_PerfAccent",leftX,sectionY,colW,MathMax(1,NQScaleY(2)),NQ_PURPLE,NQ_PURPLE);
+   ObjectSetInteger(0,"NQ_PerfAccent",OBJPROP_ZORDER,2);
    NQCreateLabel("NQ_PerformanceTitle",leftX+NQScaleX(12),sectionY+NQScaleY(10),"EA PERFORMANCE",NQScaleFont(8),NQ_PURPLE,true);
 
    int rowStart = sectionY + NQScaleY(34);
@@ -5399,6 +5404,8 @@ void NQCreatePanel()
    NQCreateRect("NQ_ProfitFill",profitBarX,profitBarY,1,profitBarH,NQ_GREEN,NQ_GREEN);
 
    NQCreateRect("NQ_MonitorCard",rx,sectionY,colW,monitorH,NQ_CARD,NQ_BORDER);
+   NQCreateRect("NQ_MonitorAccent",rx,sectionY,colW,MathMax(1,NQScaleY(2)),NQ_BLUE,NQ_BLUE);
+   ObjectSetInteger(0,"NQ_MonitorAccent",OBJPROP_ZORDER,2);
    NQCreateLabel("NQ_MonitorTitle",rx+NQScaleX(12),sectionY+NQScaleY(10),"SYSTEM MONITOR",NQScaleFont(8),NQ_PURPLE,true);
 
    int monitorRowStart = sectionY + NQScaleY(34);
@@ -5435,6 +5442,8 @@ void NQCreatePanel()
    int accountW=NQScaleX(400);
    int accountH=NQScaleY(92);
    NQCreateRect("NQ_AccountPerformanceCard",accountX,accountY,accountW,accountH,NQ_CARD,NQ_BORDER);
+   NQCreateRect("NQ_AccountAccent",accountX,accountY,accountW,MathMax(1,NQScaleY(2)),NQ_PURPLE,NQ_PURPLE);
+   ObjectSetInteger(0,"NQ_AccountAccent",OBJPROP_ZORDER,2);
    NQCreateLabel("NQ_AccountPerformanceTitle",accountX+NQScaleX(12),accountY+NQScaleY(7),
                  "ACCOUNT PERFORMANCE",NQScaleFont(7),NQ_PURPLE,true);
 
