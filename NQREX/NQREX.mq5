@@ -4767,7 +4767,7 @@ void NQFitPanelText()
                          "NQ_PerfValue5","NQ_PerfValue6","NQ_PerfValue7"};
    for(int i=0;i<7;i++)
    {
-      NQFitLabelToBox(perfLabels[i],NQScaleFont(7),5,rowTextW,shortH);
+      NQFitLabelToBox(perfLabels[i],NQScaleFont(5),5,rowTextW,shortH);
       NQFitLabelToBox(perfValues[i],NQScaleFont(7),5,rowTextW,shortH);
    }
 
@@ -4775,17 +4775,17 @@ void NQFitPanelText()
    string monitorValues[4]={"NQ_MonitorValue1","NQ_MonitorValue2","NQ_MonitorValue3","NQ_MonitorValue4"};
    for(int i=0;i<4;i++)
    {
-      NQFitLabelToBox(monitorLabels[i],NQScaleFont(6),5,monitorTextW,shortH);
+      NQFitLabelToBox(monitorLabels[i],NQScaleFont(5),5,monitorTextW,shortH);
       NQFitLabelToBox(monitorValues[i],NQScaleFont(6),5,monitorTextW,shortH);
    }
 
-   NQFitLabelToBox("NQ_ProfitBarLabel",NQScaleFont(6),5,perfW/2,shortH);
+   NQFitLabelToBox("NQ_ProfitBarLabel",NQScaleFont(5),5,perfW/2,shortH);
    NQFitLabelToBox("NQ_ProfitBarValue",NQScaleFont(6),5,perfW/2,shortH);
-   NQFitLabelToBox("NQ_RiskMoneyLabel",NQScaleFont(6),5,monitorTextW,shortH);
+   NQFitLabelToBox("NQ_RiskMoneyLabel",NQScaleFont(5),5,monitorTextW,shortH);
    NQFitLabelToBox("NQ_RiskMoneyValue",NQScaleFont(7),5,monitorTextW,shortH);
-   NQFitLabelToBox("NQ_RiskPercentLabel",NQScaleFont(6),5,monitorTextW,shortH);
+   NQFitLabelToBox("NQ_RiskPercentLabel",NQScaleFont(5),5,monitorTextW,shortH);
    NQFitLabelToBox("NQ_RiskPercentValue",NQScaleFont(7),5,monitorTextW,shortH);
-   NQFitLabelToBox("NQ_RiskBarLabel",NQScaleFont(6),5,monitorW/2,shortH);
+   NQFitLabelToBox("NQ_RiskBarLabel",NQScaleFont(5),5,monitorW/2,shortH);
 
    int accountW=(int)ObjectGetInteger(0,"NQ_AccountPerformanceCard",OBJPROP_XSIZE);
    int accountColW=MathMax(1,accountW/3-NQScaleX(8));
@@ -5378,19 +5378,19 @@ void NQCreatePanel()
    int rowStart = sectionY + NQScaleY(34);
    int rowPitch = NQScaleY(18);
 
-   NQCreateLabel("NQ_PerfLabel1",leftX+NQScaleX(12),rowStart+0*rowPitch,"Today's Trades",NQScaleFont(7),NQ_TEXT,false);
+   NQCreateLabel("NQ_PerfLabel1",leftX+NQScaleX(12),rowStart+0*rowPitch,"Today's Trades",NQScaleFont(5),NQ_MUTED,false);
    NQCreateRightLabel("NQ_PerfValue1",leftX+colW-NQScaleX(12),rowStart+0*rowPitch,"--",NQScaleFont(7),NQ_TEXT,true);
-   NQCreateLabel("NQ_PerfLabel2",leftX+NQScaleX(12),rowStart+1*rowPitch,"Today P/L",NQScaleFont(7),NQ_TEXT,false);
+   NQCreateLabel("NQ_PerfLabel2",leftX+NQScaleX(12),rowStart+1*rowPitch,"Today P/L",NQScaleFont(5),NQ_MUTED,false);
    NQCreateRightLabel("NQ_PerfValue2",leftX+colW-NQScaleX(12),rowStart+1*rowPitch,"--",NQScaleFont(7),NQ_TEXT,true);
-   NQCreateLabel("NQ_PerfLabel3",leftX+NQScaleX(12),rowStart+2*rowPitch,"Floating P/L",NQScaleFont(7),NQ_TEXT,false);
+   NQCreateLabel("NQ_PerfLabel3",leftX+NQScaleX(12),rowStart+2*rowPitch,"Floating P/L",NQScaleFont(5),NQ_MUTED,false);
    NQCreateRightLabel("NQ_PerfValue3",leftX+colW-NQScaleX(12),rowStart+2*rowPitch,"--",NQScaleFont(7),NQ_TEXT,true);
-   NQCreateLabel("NQ_PerfLabel4",leftX+NQScaleX(12),rowStart+3*rowPitch,"Symbol P/L",NQScaleFont(7),NQ_TEXT,false);
+   NQCreateLabel("NQ_PerfLabel4",leftX+NQScaleX(12),rowStart+3*rowPitch,"Symbol P/L",NQScaleFont(5),NQ_MUTED,false);
    NQCreateRightLabel("NQ_PerfValue4",leftX+colW-NQScaleX(12),rowStart+3*rowPitch,"--",NQScaleFont(7),NQ_TEXT,true);
-   NQCreateLabel("NQ_PerfLabel5",leftX+NQScaleX(12),rowStart+4*rowPitch,"Win Rate",NQScaleFont(7),NQ_TEXT,false);
+   NQCreateLabel("NQ_PerfLabel5",leftX+NQScaleX(12),rowStart+4*rowPitch,"Win Rate",NQScaleFont(5),NQ_MUTED,false);
    NQCreateRightLabel("NQ_PerfValue5",leftX+colW-NQScaleX(12),rowStart+4*rowPitch,"--",NQScaleFont(7),NQ_TEXT,true);
-   NQCreateLabel("NQ_PerfLabel6",leftX+NQScaleX(12),rowStart+5*rowPitch,"Profit Factor",NQScaleFont(7),NQ_TEXT,false);
+   NQCreateLabel("NQ_PerfLabel6",leftX+NQScaleX(12),rowStart+5*rowPitch,"Profit Factor",NQScaleFont(5),NQ_MUTED,false);
    NQCreateRightLabel("NQ_PerfValue6",leftX+colW-NQScaleX(12),rowStart+5*rowPitch,"--",NQScaleFont(7),NQ_TEXT,true);
-   NQCreateLabel("NQ_PerfLabel7",leftX+NQScaleX(12),rowStart+6*rowPitch,"TP MODE",NQScaleFont(7),NQ_TEXT,false);
+   NQCreateLabel("NQ_PerfLabel7",leftX+NQScaleX(12),rowStart+6*rowPitch,"TP MODE",NQScaleFont(5),NQ_MUTED,false);
    NQCreateRightLabel("NQ_PerfValue7",leftX+colW-NQScaleX(12),rowStart+6*rowPitch,"--",NQScaleFont(7),NQ_TEXT,true);
 
    // Daily profit usage is placed at the bottom of EA PERFORMANCE only.
@@ -5399,7 +5399,7 @@ void NQCreatePanel()
    int profitBarH=MathMax(5,NQScaleY(6));
    int profitBarX=leftX+NQScaleX(12);
    int profitBarW=colW-NQScaleX(24);
-   NQCreateLabel("NQ_ProfitBarLabel",profitBarX,profitBarLabelY,"PROFIT USAGE",NQScaleFont(6),NQ_MUTED,true);
+   NQCreateLabel("NQ_ProfitBarLabel",profitBarX,profitBarLabelY,"PROFIT USAGE",NQScaleFont(5),NQ_MUTED,true);
    NQCreateRightLabel("NQ_ProfitBarValue",leftX+colW-NQScaleX(12),profitBarLabelY,"--",NQScaleFont(6),NQ_GREEN,true);
    NQCreateRect("NQ_ProfitTrack",profitBarX,profitBarY,profitBarW,profitBarH,C'72,60,88',C'72,60,88');
    NQCreateRect("NQ_ProfitFill",profitBarX,profitBarY,1,profitBarH,NQ_GREEN,NQ_GREEN);
@@ -5411,25 +5411,25 @@ void NQCreatePanel()
 
    int monitorRowStart = sectionY + NQScaleY(34);
    int monitorRowPitch = NQScaleY(22);
-   NQCreateLabel("NQ_MonitorLabel1",rx+NQScaleX(12),monitorRowStart+0*monitorRowPitch,"Connection",NQScaleFont(4),NQ_TEXT,false);
+   NQCreateLabel("NQ_MonitorLabel1",rx+NQScaleX(12),monitorRowStart+0*monitorRowPitch,"Connection",NQScaleFont(5),NQ_MUTED,false);
    NQCreateRightLabel("NQ_MonitorValue1",rx+colW-NQScaleX(12),monitorRowStart+0*monitorRowPitch,"--",NQScaleFont(4),NQ_GREEN,true);
-   NQCreateLabel("NQ_MonitorLabel2",rx+NQScaleX(12),monitorRowStart+1*monitorRowPitch,"License",NQScaleFont(4),NQ_TEXT,false);
+   NQCreateLabel("NQ_MonitorLabel2",rx+NQScaleX(12),monitorRowStart+1*monitorRowPitch,"License",NQScaleFont(5),NQ_MUTED,false);
    NQCreateRightLabel("NQ_MonitorValue2",rx+colW-NQScaleX(12),monitorRowStart+1*monitorRowPitch,"--",NQScaleFont(4),NQ_GREEN,true);
-   NQCreateLabel("NQ_MonitorLabel3",rx+NQScaleX(12),monitorRowStart+2*monitorRowPitch,"Indicator",NQScaleFont(4),NQ_TEXT,false);
+   NQCreateLabel("NQ_MonitorLabel3",rx+NQScaleX(12),monitorRowStart+2*monitorRowPitch,"Indicator",NQScaleFont(5),NQ_MUTED,false);
    NQCreateRightLabel("NQ_MonitorValue3",rx+colW-NQScaleX(12),monitorRowStart+2*monitorRowPitch,"--",NQScaleFont(4),NQ_GREEN,true);
-   NQCreateLabel("NQ_MonitorLabel4",rx+NQScaleX(12),monitorRowStart+3*monitorRowPitch,"Risk Protection",NQScaleFont(4),NQ_TEXT,false);
+   NQCreateLabel("NQ_MonitorLabel4",rx+NQScaleX(12),monitorRowStart+3*monitorRowPitch,"Risk Protection",NQScaleFont(5),NQ_MUTED,false);
    NQCreateRightLabel("NQ_MonitorValue4",rx+colW-NQScaleX(12),monitorRowStart+3*monitorRowPitch,"--",NQScaleFont(4),NQ_ORANGE,true);
 
    // Loss labels follow the same vertical rhythm as the system monitor rows.
    int moneyY = sectionY + NQScaleY(122);
    int percentY = sectionY + NQScaleY(144);
-   NQCreateLabel("NQ_RiskMoneyLabel",rx+NQScaleX(12),moneyY,"Money Limit",NQScaleFont(6),NQ_TEXT,false);
+   NQCreateLabel("NQ_RiskMoneyLabel",rx+NQScaleX(12),moneyY,"Money Limit",NQScaleFont(5),NQ_MUTED,false);
    NQCreateRightLabel("NQ_RiskMoneyValue",rx+colW-NQScaleX(12),moneyY,"--",NQScaleFont(7),NQ_TEXT,true);
-   NQCreateLabel("NQ_RiskPercentLabel",rx+NQScaleX(12),percentY,"Percentage Limit",NQScaleFont(6),NQ_TEXT,false);
+   NQCreateLabel("NQ_RiskPercentLabel",rx+NQScaleX(12),percentY,"Percentage Limit",NQScaleFont(5),NQ_MUTED,false);
    NQCreateRightLabel("NQ_RiskPercentValue",rx+colW-NQScaleX(12),percentY,"--",NQScaleFont(7),NQ_TEXT,true);
 
    int barLabelY = sectionY + NQScaleY(160);
-   NQCreateLabel("NQ_RiskBarLabel",rx+NQScaleX(12),barLabelY,"LOSS USAGE",NQScaleFont(6),NQ_MUTED,true);
+   NQCreateLabel("NQ_RiskBarLabel",rx+NQScaleX(12),barLabelY,"LOSS USAGE",NQScaleFont(5),NQ_MUTED,true);
    int barY = sectionY + NQScaleY(178);
    int barH = MathMax(5,NQScaleY(6));
    int barX = rx+NQScaleX(12);
