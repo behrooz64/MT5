@@ -4754,7 +4754,7 @@ bool NQCreateButton(string name,int x,int y,int w,int h,string caption,
    return true;
 }
 
-// Responsive dashboard scaling. Base layout: 420 x 820.
+// Responsive dashboard scaling. NQREX layout canvas: 420 x 516, mapped to Open's 320 x 424 base.
 double NQPanelScaleX=1.0;
 double NQPanelScaleY=1.0;
 double NQPanelEffectiveScale=1.0;
