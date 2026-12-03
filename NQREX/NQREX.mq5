@@ -5280,8 +5280,8 @@ void NQREXPositionHeaderZoomControls()
    int maxButtonWidth=(gapWidth-2*buttonGap)/3;
    if(maxButtonWidth<1) return;
 
-   int buttonWidth=MathMin(NQScaleX(28),maxButtonWidth);
-   int minimizeWidth=MathMin(NQScaleX(20),maxButtonWidth);
+   int buttonWidth=(int)MathMin(NQScaleX(28),maxButtonWidth);
+   int minimizeWidth=(int)MathMin(NQScaleX(20),maxButtonWidth);
    int controlsWidth=(2*buttonWidth)+minimizeWidth+(2*buttonGap);
    int controlsLeft=gapLeft+(gapWidth-controlsWidth)/2;
 
