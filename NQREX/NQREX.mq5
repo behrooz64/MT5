@@ -4757,6 +4757,7 @@ bool NQCreateButton(string name,int x,int y,int w,int h,string caption,
 // Responsive dashboard scaling. Base layout: 420 x 820.
 double NQPanelScaleX=1.0;
 double NQPanelScaleY=1.0;
+double NQPanelEffectiveScale=1.0;
 
 int NQScaleX(int value)
 {
@@ -4766,7 +4767,8 @@ int NQScaleX(int value)
 
 int NQScaleY(int value)
 {
-   return (int)MathRound((double)value*NQPanelScaleY*NQPanelZoom);
+   // Panel height already includes the shared effective scale.
+   return (int)MathRound((double)value*NQPanelScaleY);
 }
 
 int NQScaleFont(int value)
@@ -4776,8 +4778,7 @@ int NQScaleFont(int value)
    // small on standard-DPI displays. Use an 8px floor while retaining DPI/zoom scaling.
    const int minimumReadableFont=8;
    int readableBase=MathMax(minimumReadableFont,value);
-   double scale=NQPanelDpiScale*NQPanelAutoScale*NQPanelZoom;
-   return (int)MathMax(minimumReadableFont,MathRound((double)readableBase*scale));
+   return (int)MathMax(minimumReadableFont,MathRound((double)readableBase*NQPanelEffectiveScale));
 }
 
 double NQCalculateAutoScale()
@@ -4798,8 +4799,9 @@ double NQCalculateAutoScale()
 
    // Keep fit independent of the current zoom so zooming out is never cancelled.
    const double referenceZoom=1.10;
-   double referenceWidth=420.0*referenceZoom*NQPanelDpiScale;
-   double referenceHeight=820.0*referenceZoom*NQPanelDpiScale;
+   // Use Open's 320 x 424 design canvas while retaining NQREX's DPI detection.
+   double referenceWidth=320.0*referenceZoom*NQPanelDpiScale;
+   double referenceHeight=424.0*referenceZoom*NQPanelDpiScale;
    double widthFit=(double)MathMax(1,(int)chartWidth-20)/referenceWidth;
    double heightFit=(double)MathMax(1,(int)chartHeight-20)/referenceHeight;
    double scale=MathMin(1.0,MathMin(widthFit,heightFit));
@@ -5210,12 +5212,16 @@ void NQCreatePanel()
 {
    int px = 10;
    int py = 10;
-   int panelW = (int)MathRound(420.0*NQPanelZoom*NQPanelDpiScale*NQPanelAutoScale);
-   int panelH = (int)MathRound(820.0*NQPanelZoom*NQPanelDpiScale*NQPanelAutoScale);
+   // Match Open's base canvas and use one shared effective scale for both dimensions.
+   double requestedScale=NQPanelZoom*NQPanelDpiScale*NQPanelAutoScale;
+   NQPanelEffectiveScale=MathMax(0.90,MathMin(2.40,requestedScale));
+   int panelW=(int)MathRound(320.0*NQPanelEffectiveScale);
+   int panelH=(int)MathRound(424.0*NQPanelEffectiveScale);
 
-   // Preserve dashboard proportions using the same single DPI conversion as the panel.
-   NQPanelScaleX=(double)panelW/440.0;
-   NQPanelScaleY=(660.0/412.0)*NQPanelDpiScale*NQPanelAutoScale;
+   // Map NQREX's existing 420 x 516 layout coordinates onto Open's 320 x 424 canvas.
+   // Keep the existing DPI detector and responsive AutoScale behavior.
+   NQPanelScaleX=(double)panelW/420.0;
+   NQPanelScaleY=(double)panelH/516.0;
 
    NQCreateRect("NQ_Main",px,py,panelW,panelH,NQ_BG,NQ_BORDER);
 
