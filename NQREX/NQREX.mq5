@@ -250,7 +250,7 @@ enum ENUM_NQREX_TP_MODE
    Standard = 1, // Standard - $0.075
    Pro = 2       // Pro - $0.10
   };
-input ENUM_NQREX_TP_MODE NQREX_TakeProfitMode = Pro; // TP Mode
+input ENUM_NQREX_TP_MODE NQREX_TakeProfitMode = Standard; // TP Mode
 int TakeTarget = 1000;//Take Target     // in
 int TakeTargetBuy = 0;
 int TakeTargetSell = 0;
@@ -296,18 +296,18 @@ enum ClosureModality
 
 
 string MonetaryLoss = "Monetary Loss Settings";//Monetary Loss  // in
-input bool MonetaryStopLoss = true;//Money Loss Protection
+input bool MonetaryStopLoss = false;//Money Loss Protection
 bool EveryMicrolot = false;//If true, Multiply Monetary Stop Loss Amount*Start Lot size*100   
-input bool StopTradingWhenHit = true;//Stop After Loss
+input bool StopTradingWhenHit = false;//Stop After Loss
 input int MaximumMonetaryLoss = 35;//Max Money Loss
 
 string PercentageLoss = "Percentage Loss Settings";//Percentage Loss // in
-input bool CloseInPercentageLoss = true;//Loss Protection
+input bool CloseInPercentageLoss = false;//Loss Protection
 input bool StopTradingAfterPercentageLoss = false;//Stop After Loss
 input int LossPercentage = 25;//Max Loss %
 
 string DailyProfitSettings = "DAILY PROFIT PROTECTION";
-input bool DailyProfitProtection = true; // Daily Profit Guard
+input bool DailyProfitProtection = false; // Daily Profit Guard
 input double DailyProfitTargetPercent = 1.0; // Target %
 
 string Separo8="------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------";//------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
