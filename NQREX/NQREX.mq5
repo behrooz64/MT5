@@ -8,6 +8,8 @@
 #property link        "https://kia64.ir"
 #property description "NQ REX Trading Expert Advisor"
 input string AllowedBroker = "AMarkets"; // Allowed broker name fragment; supports AMarkets server variants
+input int TopDistance = 10; // Top Distance
+input int LeftDistance = 10; // Left Distance
 #define EXPIRATION_DATE "2027.01.20"
 #define CORRECT_PASSWORD "Kia64"
 
@@ -5344,11 +5346,13 @@ void NQREXUpdateControlHeader()
 
 void NQCreatePanel()
 {
-   int px = 10;
-   int py = 10;
    // Match Open's base canvas and use one shared effective scale for both dimensions.
    double requestedScale=NQPanelZoom*NQPanelDpiScale*NQPanelAutoScale;
    NQPanelEffectiveScale=MathMax(0.90,MathMin(2.40,requestedScale));
+   // Position offsets follow the same DPI, AutoScale and Zoom factor as the panel.
+   // At the default 0.95 scale, both defaults preserve the original 10 px origin.
+   int px=(int)MathRound(LeftDistance*(NQPanelEffectiveScale/0.95));
+   int py=(int)MathRound(TopDistance*(NQPanelEffectiveScale/0.95));
    int panelW=(int)MathRound(320.0*NQPanelEffectiveScale);
    int panelH=(int)MathRound(424.0*NQPanelEffectiveScale);
 
