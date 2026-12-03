@@ -5338,7 +5338,7 @@ void NQCreatePanel()
    int cardGap = NQScaleX(8);
    int startX = px + NQScaleX(20);
 
-   string cardTitles[4] = {"BALANCE","EQUITY","LIVE SPREAD","LOT SIZE"};
+   string cardTitles[4] = {"BALANCE","EQUITY","SPREAD","LOT SIZE"};
    string cardBase[4]   = {"NQ_CardBalance","NQ_CardEquity","NQ_CardSpread","NQ_CardLots"};
    string cardValue[4]  = {"NQ_ValueBalance","NQ_ValueEquity","NQ_ValueSpread","NQ_ValueLots"};
    color cardAccent[4] = {NQ_PURPLE,NQ_BLUE,NQ_GREEN,NQ_ORANGE};
