@@ -4752,8 +4752,8 @@ void NQFitPanelText()
    NQFitLabelToBox("NQ_Brand",NQScaleFont(10),5,NQScaleX(105),NQScaleY(22));
    NQFitLabelToBox("NQ_Active",NQScaleFont(8),5,NQScaleX(92),NQScaleY(20));
    NQFitLabelToBox("NQ_Subtitle",NQScaleFont(7),5,panelW-NQScaleX(40),shortH);
-   NQFitLabelToBox("NQ_SymbolLabel",NQScaleFont(7),5,NQScaleX(90),shortH);
-   NQFitLabelToBox("NQ_Symbol",NQScaleFont(8),5,panelW-NQScaleX(135),shortH);
+   NQFitLabelToBox("NQ_SymbolLabel",NQScaleFont(5),5,NQScaleX(90),shortH);
+   NQFitLabelToBox("NQ_Symbol",NQScaleFont(6),5,panelW-NQScaleX(135),shortH);
 
    int cardW=(int)ObjectGetInteger(0,"NQ_CardBalance",OBJPROP_XSIZE);
    int cardH=(int)ObjectGetInteger(0,"NQ_CardBalance",OBJPROP_YSIZE);
@@ -4770,8 +4770,8 @@ void NQFitPanelText()
    int monitorW=(int)ObjectGetInteger(0,"NQ_MonitorCard",OBJPROP_XSIZE);
    int rowTextW=MathMax(1,(perfW-NQScaleX(34))/2);
    int monitorTextW=MathMax(1,(monitorW-NQScaleX(34))/2);
-   NQFitLabelToBox("NQ_PerformanceTitle",NQScaleFont(8),5,perfW-NQScaleX(20),shortH);
-   NQFitLabelToBox("NQ_MonitorTitle",NQScaleFont(8),5,monitorW-NQScaleX(20),shortH);
+   NQFitLabelToBox("NQ_PerformanceTitle",NQScaleFont(6),5,perfW-NQScaleX(20),shortH);
+   NQFitLabelToBox("NQ_MonitorTitle",NQScaleFont(6),5,monitorW-NQScaleX(20),shortH);
 
    string perfLabels[7]={"NQ_PerfLabel1","NQ_PerfLabel2","NQ_PerfLabel3","NQ_PerfLabel4",
                          "NQ_PerfLabel5","NQ_PerfLabel6","NQ_PerfLabel7"};
@@ -4801,7 +4801,7 @@ void NQFitPanelText()
 
    int accountW=(int)ObjectGetInteger(0,"NQ_AccountPerformanceCard",OBJPROP_XSIZE);
    int accountColW=MathMax(1,accountW/3-NQScaleX(8));
-   NQFitLabelToBox("NQ_AccountPerformanceTitle",NQScaleFont(7),5,accountW-NQScaleX(20),shortH);
+   NQFitLabelToBox("NQ_AccountPerformanceTitle",NQScaleFont(6),5,accountW-NQScaleX(20),shortH);
    string accountLabels[6]={"NQ_AccountTradesLabel","NQ_AccountNetLabel","NQ_AccountWinRateLabel",
                             "NQ_AccountFactorLabel","NQ_AccountWinsLabel","NQ_AccountLossesLabel"};
    string accountValues[6]={"NQ_AccountTradesValue","NQ_AccountNetValue","NQ_AccountWinRateValue",
@@ -4818,7 +4818,7 @@ void NQFitPanelText()
       if(ObjectFind(0,buttons[i])<0) continue;
       int buttonW=(int)ObjectGetInteger(0,buttons[i],OBJPROP_XSIZE);
       int buttonH=(int)ObjectGetInteger(0,buttons[i],OBJPROP_YSIZE);
-      NQFitLabelToBox(buttons[i],NQScaleFont(8),5,
+      NQFitLabelToBox(buttons[i],NQScaleFont(7),5,
                       MathMax(1,buttonW-NQScaleX(10)),MathMax(1,buttonH-NQScaleY(6)));
    }
    NQFitLabelToBox("NQ_FooterCaption",NQScaleFont(6),5,panelW*2/3,shortH);
@@ -5401,8 +5401,8 @@ void NQCreatePanel()
    NQCreateRect("NQ_Div1",px+NQScaleX(20),py+NQScaleY(58),NQScaleX(400),MathMax(1,NQScaleY(1)),NQ_BORDER,NQ_BORDER);
 
    // Symbol / timeframe row
-   NQCreateLabel("NQ_SymbolLabel",px+NQScaleX(20),py+NQScaleY(68),"SYMBOL / TF",NQScaleFont(7),NQ_MUTED,false);
-   NQCreateRightLabel("NQ_Symbol",px+NQScaleX(420),py+NQScaleY(68),_Symbol+"  |  "+EnumToString(_Period),NQScaleFont(8),NQ_TEXT,true);
+   NQCreateLabel("NQ_SymbolLabel",px+NQScaleX(20),py+NQScaleY(68),"SYMBOL / TF",NQScaleFont(5),NQ_MUTED,false);
+   NQCreateRightLabel("NQ_Symbol",px+NQScaleX(420),py+NQScaleY(68),_Symbol+"  |  "+EnumToString(_Period),NQScaleFont(6),NQ_TEXT,true);
    NQCreateRect("NQ_Div2",px+NQScaleX(20),py+NQScaleY(88),NQScaleX(400),MathMax(1,NQScaleY(1)),NQ_BORDER,NQ_BORDER);
 
    if(NQPanelMinimized)
@@ -5453,7 +5453,7 @@ void NQCreatePanel()
    NQCreateRect("NQ_PerformanceCard",leftX,sectionY,colW,sectionH,NQ_CARD,NQ_BORDER);
    NQCreateRect("NQ_PerfAccent",leftX,sectionY,colW,MathMax(1,NQScaleY(2)),NQ_PURPLE,NQ_PURPLE);
    ObjectSetInteger(0,"NQ_PerfAccent",OBJPROP_ZORDER,2);
-   NQCreateLabel("NQ_PerformanceTitle",leftX+NQScaleX(12),sectionY+NQScaleY(10),"EA PERFORMANCE",NQScaleFont(8),NQ_PURPLE,true);
+   NQCreateLabel("NQ_PerformanceTitle",leftX+NQScaleX(12),sectionY+NQScaleY(10),"EA PERFORMANCE",NQScaleFont(6),NQ_PURPLE,true);
 
    int rowStart = sectionY + NQScaleY(34);
    int rowPitch = NQScaleY(18);
@@ -5487,7 +5487,7 @@ void NQCreatePanel()
    NQCreateRect("NQ_MonitorCard",rx,sectionY,colW,monitorH,NQ_CARD,NQ_BORDER);
    NQCreateRect("NQ_MonitorAccent",rx,sectionY,colW,MathMax(1,NQScaleY(2)),NQ_BLUE,NQ_BLUE);
    ObjectSetInteger(0,"NQ_MonitorAccent",OBJPROP_ZORDER,2);
-   NQCreateLabel("NQ_MonitorTitle",rx+NQScaleX(12),sectionY+NQScaleY(10),"SYSTEM MONITOR",NQScaleFont(8),NQ_PURPLE,true);
+   NQCreateLabel("NQ_MonitorTitle",rx+NQScaleX(12),sectionY+NQScaleY(10),"SYSTEM MONITOR",NQScaleFont(6),NQ_PURPLE,true);
 
    int monitorRowStart = sectionY + NQScaleY(34);
    int monitorRowPitch = NQScaleY(22);
@@ -5526,7 +5526,7 @@ void NQCreatePanel()
    NQCreateRect("NQ_AccountAccent",accountX,accountY,accountW,MathMax(1,NQScaleY(2)),NQ_PURPLE,NQ_PURPLE);
    ObjectSetInteger(0,"NQ_AccountAccent",OBJPROP_ZORDER,2);
    NQCreateLabel("NQ_AccountPerformanceTitle",accountX+NQScaleX(12),accountY+NQScaleY(7),
-                 "ACCOUNT PERFORMANCE",NQScaleFont(7),NQ_PURPLE,true);
+                 "ACCOUNT PERFORMANCE",NQScaleFont(6),NQ_PURPLE,true);
 
    int accountLabelY1=accountY+NQScaleY(27);
    int accountValueY1=accountY+NQScaleY(39);
@@ -5555,17 +5555,17 @@ void NQCreatePanel()
    int btnY = accountY + accountH + NQScaleY(10);
    int buttonGap=NQScaleX(6), buttonH=NQScaleY(28);
    int buttonW=(panelW-2*buttonGap)/3;
-   NQCreateButton("NQ_Play",px,btnY,buttonW,buttonH,"▶ PLAY",C'226,255,239',C'34,112,78',C'34,112,78',NQScaleFont(8));
+   NQCreateButton("NQ_Play",px,btnY,buttonW,buttonH,"▶ PLAY",C'226,255,239',C'34,112,78',C'34,112,78',NQScaleFont(7));
    int pauseButtonX=px+buttonW+buttonGap;
    // One native button keeps its full hitbox and centers the complete caption.
    NQCreateButton("NQ_Pause",pauseButtonX,btnY,buttonW,buttonH,"||  PAUSE",
-                  C'255,246,224',C'151,105,35',C'151,105,35',NQScaleFont(8));
+                  C'255,246,224',C'151,105,35',C'151,105,35',NQScaleFont(7));
    ObjectDelete(0,"NQ_PauseButtonGlyph");
    ObjectDelete(0,"NQ_PauseButtonCaption");
    ObjectDelete(0,"NQ_PauseButtonGlyph_Bar1");
    ObjectDelete(0,"NQ_PauseButtonGlyph_Bar2");
    ObjectDelete(0,"NQ_PauseCaption");
-   NQCreateButton("NQ_CloseAll",px+2*(buttonW+buttonGap),btnY,panelW-2*(buttonW+buttonGap),buttonH,"CLOSE ALL",C'255,232,236',C'142,47,62',C'142,47,62',NQScaleFont(8));
+   NQCreateButton("NQ_CloseAll",px+2*(buttonW+buttonGap),btnY,panelW-2*(buttonW+buttonGap),buttonH,"CLOSE ALL",C'255,232,236',C'142,47,62',C'142,47,62',NQScaleFont(7));
 
    int captionY = btnY + NQScaleY(34);
    // Close All affects every open position on this chart symbol.
