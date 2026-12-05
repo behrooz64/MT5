@@ -1034,7 +1034,6 @@ for(int i=0;i<5;i++)
 
 void EliminaOrdiniFifo(int Magic,int cmd)
 {
-   KiaXAMLogCloseDiagnostic("GENERIC_CLOSE_FUNCTION","SIDE_"+IntegerToString(cmd),0.0,0.0);
 int Ticket[];
 ArrayResize(Ticket,PositionsTotal());
 
@@ -1067,7 +1066,6 @@ EliminaOrdini(Magic,cmd);
 
 void EliminaOrdiniFifo(int Magic)
 {
-   KiaXAMLogCloseDiagnostic("GENERIC_CLOSE_FUNCTION","ALL",0.0,0.0);
 int Ticket[];
 ArrayResize(Ticket,PositionsTotal());
 
