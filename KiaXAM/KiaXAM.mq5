@@ -1803,10 +1803,40 @@ void KiaXAMLogClosedDeal(ulong closingDeal, string symbol, long magic)
    FileClose(h);
 }
 
+bool Kia64PerformanceEventAlreadyLogged(string row_type, ulong dealTicket)
+{
+   if(dealTicket == 0) return false;
+   int h = FileOpen(KIA64_PERFORMANCE_FILE,
+                    FILE_READ|FILE_CSV|FILE_ANSI|FILE_SHARE_READ|FILE_SHARE_WRITE, ';');
+   if(h == INVALID_HANDLE) return false;
+
+   bool found = false;
+   while(!FileIsEnding(h))
+   {
+      string fields[14];
+      bool rowHasData = false;
+      for(int c=0; c<14; c++)
+      {
+         if(FileIsEnding(h)) break;
+         fields[c] = FileReadString(h);
+         if(fields[c] != "") rowHasData = true;
+      }
+      if(!rowHasData) break;
+      if(fields[1] == row_type && fields[2] == IntegerToString((long)dealTicket))
+      {
+         found = true;
+         break;
+      }
+   }
+   FileClose(h);
+   return found;
+}
+
 void Kia64AppendPerformanceRow(string row_type, ulong deal_ticket, datetime deal_time,
                                double volume, double price, double profit, double swap,
                                double commission, string details)
 {
+   if(Kia64PerformanceEventAlreadyLogged(row_type, deal_ticket)) return;
    int handle = FileOpen(KIA64_PERFORMANCE_FILE, FILE_READ|FILE_WRITE|FILE_CSV|FILE_ANSI|FILE_SHARE_READ|FILE_SHARE_WRITE, ';');
    if(handle == INVALID_HANDLE) return;
    if(FileSize(handle) == 0)
