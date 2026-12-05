@@ -506,6 +506,7 @@ void OnTick()
   {
 //---
    Kia64UpdateSessionObserver();
+   Kia64UpdateMultiSessionObserver();
    KiaXAMUpdateCycleObserver();
 
 
@@ -2146,6 +2147,85 @@ void Kia64UpdateSessionObserver()
    FileClose(handle);
 }
 
+
+
+//+------------------------------------------------------------------+
+//| Timezone-aware multi-session observer; additive v2 CSV.          |
+//+------------------------------------------------------------------+
+#define KIA64_SESSION_V2_FILE "Kia64_SessionAnalysis_v2.csv"
+datetime Kia64SessionV2LastSnapshotHour=0;
+int Kia64LastSundayDay(const int y,const int m){
+ MqlDateTime p;ZeroMemory(p);p.year=y;p.mon=m;p.day=1;datetime first=StructToTime(p);MqlDateTime q;TimeToStruct(first,q);
+ q.mon++;if(q.mon>12){q.mon=1;q.year++;}datetime last=StructToTime(q)-86400;MqlDateTime z;TimeToStruct(last,z);return z.day-z.day_of_week;
+}
+int Kia64NthSundayDay(const int y,const int m,const int nth){
+ MqlDateTime p;ZeroMemory(p);p.year=y;p.mon=m;p.day=1;MqlDateTime q;TimeToStruct(StructToTime(p),q);return 1+((7-q.day_of_week)%7)+(nth-1)*7;
+}
+bool Kia64EuDstLocal(const datetime t){
+ MqlDateTime p;TimeToStruct(t,p);int a=Kia64LastSundayDay(p.year,3),b=Kia64LastSundayDay(p.year,10);
+ if(p.mon<3||p.mon>10)return false;if(p.mon>3&&p.mon<10)return true;
+ if(p.mon==3)return(p.day>a||(p.day==a&&p.hour>=2));return(p.day<b||(p.day==b&&p.hour<2));
+}
+bool Kia64UsDstLocal(const datetime t){
+ MqlDateTime p;TimeToStruct(t,p);int a=Kia64NthSundayDay(p.year,3,2),b=Kia64NthSundayDay(p.year,11,1);
+ if(p.mon<3||p.mon>11)return false;if(p.mon>3&&p.mon<11)return true;
+ if(p.mon==3)return(p.day>a||(p.day==a&&p.hour>=2));return(p.day<b||(p.day==b&&p.hour<2));
+}
+// AMarkets server clock: UTC+2 winter / UTC+3 summer.
+int Kia64BrokerUtcOffset(const datetime utc){
+ MqlDateTime p;TimeToStruct(utc,p);int a=Kia64LastSundayDay(p.year,3),b=Kia64LastSundayDay(p.year,10);
+ bool dst=(p.mon>3&&p.mon<10);if(p.mon==3)dst=(p.day>a||(p.day==a&&p.hour>=1));
+ if(p.mon==10)dst=(p.day<b||(p.day==b&&p.hour<1));return dst?3:2;
+}
+datetime Kia64ServerAsUtc(const datetime server){
+ MqlDateTime p;TimeToStruct(server,p);int a=Kia64LastSundayDay(p.year,3),b=Kia64LastSundayDay(p.year,10);
+ bool dst=(p.mon>3&&p.mon<10);if(p.mon==3)dst=(p.day>a||(p.day==a&&p.hour>=3));
+ if(p.mon==10)dst=(p.day<b||(p.day==b&&p.hour<4));return server-(dst?3:2)*3600;
+}
+datetime Kia64UtcAsServer(const datetime utc){return utc+Kia64BrokerUtcOffset(utc)*3600;}
+// 0 Tokyo, 1 Frankfurt, 2 London, 3 New York.
+bool Kia64SessionWindow(const int id,const datetime utcNow,string &name,datetime &utcStart,datetime &utcEnd,datetime &localStart,datetime &localEnd){
+ int offset=0,sh=0,sm=0,eh=0,em=0;
+ if(id==0){name="TOKYO";offset=9;sh=9;eh=15;}
+ else if(id==1){name="FRANKFURT";sh=8;eh=17;}
+ else if(id==2){name="LONDON";sh=8;eh=16;em=30;}
+ else if(id==3){name="NEW_YORK";sh=9;sm=30;eh=16;}else return false;
+ datetime localRef=utcNow;if(id==0)localRef+=9*3600;if(id==3)localRef-=5*3600;
+ MqlDateTime d;TimeToStruct(localRef,d);MqlDateTime a=d,b=d;a.hour=sh;a.min=sm;a.sec=0;b.hour=eh;b.min=em;b.sec=0;
+ localStart=StructToTime(a);localEnd=StructToTime(b);
+ if(id==1||id==2)offset=Kia64EuDstLocal(localStart)?2:1;
+ if(id==3)offset=Kia64UsDstLocal(localStart)?-4:-5;
+ utcStart=localStart-offset*3600;utcEnd=localEnd-offset*3600;return true;
+}
+bool Kia64SessionRange(const datetime startUtc,const datetime endUtc,const datetime nowUtc,double &hi,double &lo,int &count){
+ hi=-1.0e100;lo=1.0e100;count=0;datetime closed=(datetime)(((long)nowUtc/60)*60-60);
+ datetime until=endUtc<closed?endUtc:closed;if(until<=startUtc)return false;
+ datetime fromServer=Kia64UtcAsServer(startUtc),toServer=Kia64UtcAsServer(until);
+ MqlRates rr[];ArraySetAsSeries(rr,false);int n=CopyRates(_Symbol,PERIOD_M1,fromServer,toServer,rr);if(n<=0)return false;
+ for(int k=0;k<n;k++){if(rr[k].time>=toServer)continue;if(rr[k].high>hi)hi=rr[k].high;if(rr[k].low<lo)lo=rr[k].low;count++;}
+ return count>0;
+}
+void Kia64UpdateMultiSessionObserver(){
+ datetime serverNow=TimeCurrent();if(serverNow<=0)return;datetime utcNow=Kia64ServerAsUtc(serverNow);
+ datetime hourKey=(datetime)(((long)serverNow/3600)*3600);if(hourKey==Kia64SessionV2LastSnapshotHour)return;
+ string nm[4];datetime us[4],ue[4],ls[4],le[4];double hi[4],lo[4];int cnt[4];bool ok[4],started[4];
+ for(int i=0;i<4;i++){if(!Kia64SessionWindow(i,utcNow,nm[i],us[i],ue[i],ls[i],le[i]))return;
+  started[i]=(utcNow>=us[i]);ok[i]=false;hi[i]=0;lo[i]=0;cnt[i]=0;
+  if(started[i])ok[i]=Kia64SessionRange(us[i],ue[i],utcNow,hi[i],lo[i],cnt[i]);}
+ int f=FileOpen(KIA64_SESSION_V2_FILE,FILE_READ|FILE_WRITE|FILE_CSV|FILE_ANSI|FILE_SHARE_READ|FILE_SHARE_WRITE,';');if(f==INVALID_HANDLE)return;
+ if(FileSize(f)==0)FileWrite(f,"snapshot_server","snapshot_utc","session","local_date","local_start","local_end","first_hour","range_high","range_low","closed_m1_bars","reference_ranges","symbol","magic");
+ FileSeek(f,0,SEEK_END);
+ for(int i=0;i<4;i++){if(!started[i])continue;string refs="";
+  if(i>=1&&ok[0])refs="TOKYO:"+DoubleToString(hi[0],_Digits)+"/"+DoubleToString(lo[0],_Digits);
+  if(i>=2&&ok[1])refs+=(StringLen(refs)>0?"|":"")+"FRANKFURT:"+DoubleToString(hi[1],_Digits)+"/"+DoubleToString(lo[1],_Digits);
+  if(i>=3&&ok[2])refs+=(StringLen(refs)>0?"|":"")+"LONDON:"+DoubleToString(hi[2],_Digits)+"/"+DoubleToString(lo[2],_Digits);
+  FileWrite(f,TimeToString(serverNow,TIME_DATE|TIME_SECONDS),TimeToString(utcNow,TIME_DATE|TIME_SECONDS),nm[i],
+   TimeToString(ls[i],TIME_DATE),TimeToString(ls[i],TIME_MINUTES),TimeToString(le[i],TIME_MINUTES),
+   utcNow<us[i]+3600?"1":"0",ok[i]?DoubleToString(hi[i],_Digits):"",ok[i]?DoubleToString(lo[i],_Digits):"",
+   IntegerToString(cnt[i]),refs,_Symbol,IntegerToString(MagicNumber));
+ }
+ FileFlush(f);FileClose(f);Kia64SessionV2LastSnapshotHour=hourKey;
+}
 
 int InvioOrdine(string simbolo,int cmd,double lotti, double prezzo, double stoploss, double takeprofit,string comment,int Magic,datetime espirazione,color colore)
 {
