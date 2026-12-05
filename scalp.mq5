@@ -1,43 +1,30 @@
-//+------------------------------------------------------------------+
-//|                                                   NQREX.mq5       |
+﻿//+------------------------------------------------------------------+
+//|                                                   MonexScalp.mq4 |
 //|                        Copyright 2024, MetaQuotes Software Corp. |
 //|                                                                  |
 //+------------------------------------------------------------------+
 
-#property description "NQ REX - NASDAQ ALGORITHMIC SYSTEM"
-#property link        "https://kia64.ir"
-#property description "NQ REX Trading Expert Advisor"
-input string AllowedBroker = "AMarkets"; // Allowed broker name fragment; supports AMarkets server variants
-#define EXPIRATION_DATE "2027.01.20"
-#define CORRECT_PASSWORD "Kia64"
+#property description "Owner : Behzad Shadfar "
+#property link        "https://monexscalp.com"
+#property description "Monex Academy Presentation"
+input string AllowedBrokerServer = "GTCGlobalTrade-Demo"; // Allowed trading server
+#define EXPIRATION_DATE "2029.10.19"
+#define CORRECT_PASSWORD "Monex"
 
 #include <Trade\Trade.mqh>
 CTrade m_trade;
-bool NQLicenseOK = false;
-
-// Dashboard zoom and responsive layout state.
-double NQPanelZoom = 1.00;
-double NQPanelAutoScale = 1.0;
-double NQPanelDpiScale = 1.0;
-int NQPanelLastDPI = 0;
-int NQPanelLastChartWidth = 0;
-int NQPanelLastChartHeight = 0;
-bool NQPanelForceRefresh = false;
-bool NQPanelMinimized = false;
 
 
-input string st ="==Security==";
+input string st ="==Security password=="; // Give Me Code
 input string user_password = "";
-string Set = "==========Setting Bot=========";
-string KamalEA = "NQ REX"; // in
+input string Set = "==========Setting Bot=========";
+string KamalEA = "MonexScalp UNLIMITED VERSION";//MonexScalp    // in
 int MagicNumber = 8398;//Magic Number                           // in
-int MaxSpread = 500;//Legacy max spread in points (for open a trade)
-bool KiaXAM_EnableSpreadFilter = true; // Enable live spread filter for new entries
-double KiaXAM_MaxSpreadPrice = 2.50; // Maximum Bid/Ask difference in symbol price units
+int MaxSpread = 500;//Max Spread (for open a trade)             //in
 
 string Separo0="------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------";//------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
-string Money = "IF MONEY MANAGEMENT IS FALSE, Kia64 WORK WITH 'Lots'";//MONEY MANAGEMENT SETTINGS  // in
+string Money = "IF MONEY MANAGEMENT IS FALSE, MonexScalp WORK WITH 'Lots'";//MONEY MANAGEMENT SETTINGS  // in
 input double Lots = 0.01;//Lots 
 double LottoDaTradare;
 bool MoneyManagement = false;//Money Management  // in
@@ -146,13 +133,13 @@ enum StochasticValue
 string Separo2="------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------";//------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
-string orari="TRADING HOUR ON SYSTEM LOCAL TIME";//TRADING HOUR    // in
+string orari="TRADING HOUR ON BROKER SERVER TIME";//TRADING HOUR    // in
 input bool EnableOrari = false;//Enable Time Filter                    
 input int TradingStartHour = 0;//Trading Start Hour                      
 input int TradingStartMinute = 0;//Trading Start Minute                  
 input int TradingStopHour = 9;//Trading Stop Hour                         
 input int TradingStopMinute = 0;//Trading Stop Minute                     
-input bool CloseOutHour = false;//Close After Hours
+input bool CloseOutHour = false;//Close everything Out of hours           
 int coefstart;
 int coefstop;
 
@@ -170,9 +157,9 @@ bool Sunday = false;                           // in
 string Separo4="------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------";//------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 string Direction="TRADING DIRECTIONS";//TRADING DIRECTIONS  // in
-bool AllowBuy = true;//Allow Buy                            
-bool AllowSell = true;//Allow Sell                          
-bool AllowBuyAndSellAtSameTime = true; //Allow Buy and Sell at the same time    
+input bool AllowBuy = true;//Allow Buy                            
+input bool AllowSell = true;//Allow Sell                          
+input bool AllowBuyAndSellAtSameTime = true; //Allow Buy and Sell at the same time    
 bool AllowOrdersFromOthersPairsAtSameTime = true; //Allow Order From Others Charts, At Same Time    // in
 string ForTheParameterAbove = "(if it is false, will not open orders if there are Open Trades with a Magic numbers between +10 and -10, Compared to the current Magic Number)";//For This Parameter Above    // in 
 string Separo5="------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------";//------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -209,7 +196,7 @@ tipigestione GridManagement = LotsSum;//Grid Management  // in
 
 double CoefficientGridManagement = 1;//Coefficient Grid Management  // in
 
-input int GridStepPoints = 500;// Grid Distance (Points)
+int MinDistanzaPiramide = 50;//Min Distance (for the grid orders)    // in
 double MinDistanceMultiplier = 1;   //Min Distance Multiplier (multiply Min Distance for each order) // in
 bool OneTradeBarGrid = true;//One Trade Bar Grid (if true, open max one trade for bar)   // in
 
@@ -243,14 +230,7 @@ string Separo7="----------------------------------------------------------------
 
 
 string TargetSettings = "GAIN/LOSS TARGET SETTINGS";//TARGET SETTINGS   // in
-enum ENUM_NQREX_TP_MODE
-  {
-   Micro = 0,    // Micro - $0.05
-   Standard = 1, // Standard - $0.075
-   Pro = 2       // Pro - $0.10
-  };
-input ENUM_NQREX_TP_MODE NQREX_TakeProfitMode = Pro; // TP Mode
-int TakeTarget = 1000;//Take Target     // in
+int TakeTarget = 50;//Take Target     // in
 int TakeTargetBuy = 0;
 int TakeTargetSell = 0;
 
@@ -295,19 +275,16 @@ enum ClosureModality
 
 
 string MonetaryLoss = "Monetary Loss Settings";//Monetary Loss  // in
-input bool MonetaryStopLoss = true;//Money Loss Protection
-bool EveryMicrolot = false;//If true, Multiply Monetary Stop Loss Amount*Start Lot size*100   
-input bool StopTradingWhenHit = true;//Stop After Loss
-input int MaximumMonetaryLoss = 35;//Max Money Loss
+input bool MonetaryStopLoss = false;//Enable Monetary Stop Loss     
+input bool EveryMicrolot = false;//If true, Multiply Monetary Stop Loss Amount*Start Lot size*100   
+input bool StopTradingWhenHit = false;//Stop EA after Monetary loss              
+input int MaximumMonetaryLoss = 3000;//Monetary Stop Loss Amount (expressed in the account currency)   
 
 string PercentageLoss = "Percentage Loss Settings";//Percentage Loss // in
-input bool CloseInPercentageLoss = true;//Loss Protection
-input bool StopTradingAfterPercentageLoss = false;//Stop After Loss
-input int LossPercentage = 25;//Max Loss %
+input bool CloseInPercentageLoss = false;//Enable Close In Percentage Loss   
+input bool StopTradingAfterPercentageLoss = false;//Stop EA After Percentage Loss  
+input int LossPercentage = 30;//Loss Amount in Percentage    
 
-string DailyProfitSettings = "DAILY PROFIT PROTECTION";
-input bool DailyProfitProtection = true; // Daily Profit Guard
-input double DailyProfitTargetPercent = 1.0; // Target %
 
 string Separo8="------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------";//------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -340,7 +317,7 @@ int ForcedCloseFridayHour = 23;//Forced Close Friday Hour     // in
 string Separo10="------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------";//------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 string GraphicSettings = "GRAPHIC SETTINGS"; //GRAPHIC SETTINGS // in
 
-string CustomComment = "NQ REX";//Custom Comment (each order will show this comment in the trades) //in
+string CustomComment = "MonexScalp";//Custom Comment (each order will show this comment in the trades) //in
 
 bool ShowPanel = true; //Show Panel // in
 bool ShowButton = false;//Show Button  // in
@@ -361,116 +338,7 @@ bool AllowNetting = false;//Allow Trading on Netting Account  // in
 //ADATTAMENTI MT5
 
 double Bid_ = 0;	
-double Ask_ = 0;
-
-// Persistent run-state: daily-profit pauses auto-resume next broker day;
-// manual pauses and loss locks remain until PLAY is pressed.
-enum NQREX_RUN_STATE
-{
-   NQREX_ACTIVE = 0,
-   NQREX_MANUAL_PAUSE = 1,
-   NQREX_DAILY_PROFIT_PAUSE = 2,
-   NQREX_MONEY_LOCK = 3,
-   NQREX_PERCENT_LOCK = 4
-};
-string NQREXProtectionPrefix()
-{
-   string symbolKey=_Symbol;
-   StringReplace(symbolKey,".","_");
-   StringReplace(symbolKey,"-","_");
-   StringReplace(symbolKey,"#","_");
-   return "NQX_"+IntegerToString((long)AccountInfoInteger(ACCOUNT_LOGIN))+"_"+
-          IntegerToString(MagicNumber)+"_"+symbolKey;
-}
-int NQREXBrokerDayStamp()
-{
-   MqlDateTime dt;
-   TimeToStruct(TimeCurrent(),dt);
-   return dt.year*10000+dt.mon*100+dt.day;
-}
-NQREX_RUN_STATE NQREXGetRunState()
-{
-   string key=NQREXProtectionPrefix()+"_STATE";
-   if(!GlobalVariableCheck(key)) return NQREX_ACTIVE;
-   int value=(int)GlobalVariableGet(key);
-   if(value<NQREX_ACTIVE || value>NQREX_PERCENT_LOCK) return NQREX_ACTIVE;
-   return (NQREX_RUN_STATE)value;
-}
-void NQREXSetRunState(NQREX_RUN_STATE state)
-{
-   GlobalVariableSet(NQREXProtectionPrefix()+"_STATE",(double)state);
-   GlobalVariablesFlush();
-}
-double NQREXDailyStartingEquity()
-{
-   string key=NQREXProtectionPrefix()+"_BASE";
-   if(!GlobalVariableCheck(key)) return AccountInfoDouble(ACCOUNT_EQUITY);
-   return GlobalVariableGet(key);
-}
-double NQREXDailyProfitPercent()
-{
-   double base=NQREXDailyStartingEquity();
-   if(base<=0.0) return 0.0;
-   return ((AccountInfoDouble(ACCOUNT_EQUITY)-base)/base)*100.0;
-}
-double NQREXDailyProfitUsagePercent()
-{
-   if(!DailyProfitProtection || DailyProfitTargetPercent<=0.0) return 0.0;
-   return MathMax(0.0,MathMin(100.0,(NQREXDailyProfitPercent()/DailyProfitTargetPercent)*100.0));
-}
-void NQREXInitializeProtection()
-{
-   string prefix=NQREXProtectionPrefix();
-   string stateKey=prefix+"_STATE", dayKey=prefix+"_DAY";
-   string baseKey=prefix+"_BASE", overrideKey=prefix+"_OVERRIDE";
-   int today=NQREXBrokerDayStamp();
-   if(!GlobalVariableCheck(stateKey)) GlobalVariableSet(stateKey,(double)NQREX_ACTIVE);
-   if(!GlobalVariableCheck(dayKey) || (int)GlobalVariableGet(dayKey)!=today)
-   {
-      if(NQREXGetRunState()==NQREX_DAILY_PROFIT_PAUSE) NQREXSetRunState(NQREX_ACTIVE);
-      GlobalVariableSet(dayKey,(double)today);
-      GlobalVariableSet(baseKey,AccountInfoDouble(ACCOUNT_EQUITY));
-      GlobalVariableSet(overrideKey,0.0);
-   }
-   else if(!GlobalVariableCheck(baseKey))
-      GlobalVariableSet(baseKey,AccountInfoDouble(ACCOUNT_EQUITY));
-}
-void NQREXUpdateDailyProtection()
-{
-   string prefix=NQREXProtectionPrefix();
-   string dayKey=prefix+"_DAY", baseKey=prefix+"_BASE", overrideKey=prefix+"_OVERRIDE";
-   int today=NQREXBrokerDayStamp();
-   if(!GlobalVariableCheck(dayKey) || (int)GlobalVariableGet(dayKey)!=today)
-   {
-      if(NQREXGetRunState()==NQREX_DAILY_PROFIT_PAUSE)
-      {
-         NQREXSetRunState(NQREX_ACTIVE);
-         Print("NQ REX: new broker day started; daily-profit pause released automatically.");
-      }
-      GlobalVariableSet(dayKey,(double)today);
-      GlobalVariableSet(baseKey,AccountInfoDouble(ACCOUNT_EQUITY));
-      GlobalVariableSet(overrideKey,0.0);
-   }
-   if(!DailyProfitProtection || DailyProfitTargetPercent<=0.0) return;
-   if(NQREXGetRunState()!=NQREX_ACTIVE) return;
-   if(GlobalVariableCheck(overrideKey) && (int)GlobalVariableGet(overrideKey)==today) return;
-   double dailyProfit=NQREXDailyProfitPercent();
-   if(dailyProfit>=DailyProfitTargetPercent)
-   {
-      NQREXSetRunState(NQREX_DAILY_PROFIT_PAUSE);
-      Print("NQ REX: daily profit target reached (",DoubleToString(dailyProfit,2),
-            "%). New entries paused until next broker day or manual PLAY.");
-   }
-}
-void NQREXManualPlay()
-{
-   NQREXSetRunState(NQREX_ACTIVE);
-   GlobalVariableSet(NQREXProtectionPrefix()+"_OVERRIDE",(double)NQREXBrokerDayStamp());
-   GlobalVariablesFlush();
-}
-void NQREXManualPause(){ NQREXSetRunState(NQREX_MANUAL_PAUSE); }
-bool NQREXCanOpenTrades(){ return NQREXGetRunState()==NQREX_ACTIVE; }
-void NQREXUpdateControlHeader();
+double Ask_ = 0;	
 ENUM_ORDER_TYPE OP_BUY = ORDER_TYPE_BUY;	
 ENUM_ORDER_TYPE OP_SELL = ORDER_TYPE_SELL;	
 
@@ -479,28 +347,13 @@ ENUM_ORDER_TYPE OP_SELL = ORDER_TYPE_SELL;
 
 int OnInit()
   {
-// Enable mouse movement events for the CLOSE ALL hover effect.
-   ChartSetInteger(0,CHART_EVENT_MOUSE_MOVE,true);
-   
-   // Keep the EA chart on M1. A successful period change causes chart reinitialization.
-   if(_Period != PERIOD_M1)
-   {
-      ResetLastError();
-      if(ChartSetSymbolPeriod(0,_Symbol,PERIOD_M1))
-      {
-         Print("NQ REX: switching chart to M1.");
-         return(INIT_SUCCEEDED);
-      }
-      Print("NQ REX: failed to switch chart to M1. Error: ",GetLastError());
-      return(INIT_FAILED);
-   }
 //---
 //==================================coder robo ===============================
  string broker_name = AccountInfoString(ACCOUNT_SERVER);
 
-    if (StringFind(broker_name,AllowedBroker) < 0)
+    if (broker_name != AllowedBrokerServer)
     {
-        Print("This Expert only works on broker servers containing: ", AllowedBroker);
+        Print("This Expert only works on GTCFX Broker") ;
         ExpertRemove();
         return(INIT_FAILED); 
     }
@@ -519,21 +372,15 @@ int OnInit()
   //  GetTradeInfo();
     if(user_password != CORRECT_PASSWORD)
        {
-          Print("رمز عبور اشتباه است! لطفاً رمز عبور صحیح را وارد کنید.");
-          ExpertRemove();
-          return INIT_FAILED;
+         Print("رمز عبور اشتباه است! لطفاً رمز عبور صحیح را وارد کنید.");
+         ExpertRemove();
        }
-     Print(" password is corect ");
-     NQLicenseOK = true;
-     NQREXInitializeProtection();
+        Print(" password is corect ");
 //=================================================================================  
 m_trade.SetExpertMagicNumber(MagicNumber);
-// Use the filling policy reported by the active chart symbol for CTrade operations.
-m_trade.SetTypeFillingBySymbol(_Symbol);
 
 Bid_ = Bid();
 Ask_ = Ask();
-KiaXAMLogSymbolSpecs();
 
 
 
@@ -541,28 +388,24 @@ KiaXAMLogSymbolSpecs();
 
 
 
-NQPanelAutoScale=NQCalculateAutoScale();
 CommentoInit();
 
 
 
 if(CustomChart)
 {
-   ChartSetInteger(0,CHART_COLOR_BACKGROUND,clrBlack);
-   ChartSetInteger(0,CHART_COLOR_FOREGROUND,clrWhiteSmoke);
-   ChartSetInteger(0,CHART_SHOW_GRID,0);
-
-   // Hollow candles: transparent bodies with colored outlines and wicks.
-   ChartSetInteger(0,CHART_COLOR_CHART_UP,C'82,118,185');
-   ChartSetInteger(0,CHART_COLOR_CHART_DOWN,C'187,131,245');
-   ChartSetInteger(0,CHART_COLOR_CANDLE_BULL,clrBlack);
-   ChartSetInteger(0,CHART_COLOR_CANDLE_BEAR,clrBlack);
-
-   ChartSetInteger(0,CHART_SHOW_ASK_LINE,1);
-   ChartSetInteger(0,CHART_COLOR_BID,C'187,131,245');
-   ChartSetInteger(0,CHART_COLOR_ASK,C'82,118,185');
-   ChartSetInteger(0,CHART_MODE,CHART_CANDLES);
-   ChartRedraw(0);
+ChartSetInteger(0,CHART_COLOR_BACKGROUND,clrBlack);
+ChartSetInteger(0,CHART_COLOR_FOREGROUND,clrWhiteSmoke);
+ChartSetInteger(0,CHART_SHOW_GRID,0);
+ChartSetInteger(0,CHART_COLOR_GRID,clrWhiteSmoke);
+ChartSetInteger(0,CHART_COLOR_CHART_UP,clrWhiteSmoke);
+ChartSetInteger(0,CHART_COLOR_CHART_DOWN,clrRed);
+ChartSetInteger(0,CHART_COLOR_CANDLE_BEAR,clrBlack);
+ChartSetInteger(0,CHART_COLOR_CANDLE_BULL,clrBlack);
+ChartSetInteger(0,CHART_SHOW_ASK_LINE,1);
+ChartSetInteger(0,CHART_COLOR_BID,clrWhiteSmoke);
+ChartSetInteger(0,CHART_COLOR_ASK,clrRed);
+ChartSetInteger(0,CHART_MODE,CHART_CANDLES);
 }
 LottoDaTradare = Lots;
 
@@ -577,8 +420,6 @@ TakeTargetSell = TakeTarget;
 
 
 
-// Start the responsive panel watcher only after successful initialization.
-   EventSetTimer(2);
 //---
    return(INIT_SUCCEEDED);
   }
@@ -594,117 +435,28 @@ void OnChartEvent(const int id,
                   const long &lparam,
                   const double &dparam,
                   const string &sparam)
-{
-   if(id == CHARTEVENT_CHART_CHANGE)
-   {
-      // Keep the existing M1 restriction, then adapt the dashboard to chart changes.
-      if(_Period != PERIOD_M1)
+  {
+
+
+
+   if(sparam== "ButtonCloseAll")
       {
-         ResetLastError();
-         if(!ChartSetSymbolPeriod(0,_Symbol,PERIOD_M1))
-            Print("NQ REX: failed to restore M1 timeframe. Error: ",GetLastError());
-         return;
-      }
-      NQRefreshAutoLayout();
-      return;
-   }
-
-   // Consistent hover feedback for PLAY, PAUSE and CLOSE ALL.
-   if(id == CHARTEVENT_MOUSE_MOVE)
-   {
-      string buttonNames[5]={"NQ_ZoomIn","NQ_ZoomOut","NQ_Play","NQ_Pause","NQ_CloseAll"};
-      color normalColors[5]={C'43,33,64',C'43,33,64',C'18,110,78',C'150,100,30',C'145,45,58'};
-      color hoverColors[5]={C'70,52,100',C'70,52,100',C'26,150,106',C'190,128,40',C'185,60,75'};
-      int mouseX=(int)lparam;
-      int mouseY=(int)dparam;
-      bool changed=false;
-
-      for(int i=0;i<5;i++)
-      {
-         if(ObjectFind(0,buttonNames[i]) < 0)
-            continue;
-
-         int buttonX=(int)ObjectGetInteger(0,buttonNames[i],OBJPROP_XDISTANCE);
-         int buttonY=(int)ObjectGetInteger(0,buttonNames[i],OBJPROP_YDISTANCE);
-         int buttonW=(int)ObjectGetInteger(0,buttonNames[i],OBJPROP_XSIZE);
-         int buttonH=(int)ObjectGetInteger(0,buttonNames[i],OBJPROP_YSIZE);
-         bool isHovered=(mouseX>=buttonX && mouseX<buttonX+buttonW &&
-                         mouseY>=buttonY && mouseY<buttonY+buttonH);
-
-         color buttonColor=isHovered ? hoverColors[i] : normalColors[i];
-         color currentColor=(color)ObjectGetInteger(0,buttonNames[i],OBJPROP_BGCOLOR);
-         if(currentColor!=buttonColor)
-         {
-            ObjectSetInteger(0,buttonNames[i],OBJPROP_BGCOLOR,buttonColor);
-            ObjectSetInteger(0,buttonNames[i],OBJPROP_BORDER_COLOR,buttonColor);
-            changed=true;
-         }
+      EliminaOrdiniFifo(MagicNumber); 
+      ObjectSetInteger(0,"ButtonCloseAll",OBJPROP_STATE,false);    
       }
 
-      if(changed)
-         ChartRedraw(0);
-      return;
-   }
-
-   if(id == CHARTEVENT_OBJECT_CLICK && sparam == "NQ_ZoomIn")
-   {
-      ObjectSetInteger(0,"NQ_ZoomIn",OBJPROP_STATE,false);
-      NQPanelZoom=MathMin(1.50,NQPanelZoom+0.05);
-      NQPanelAutoScale=NQCalculateAutoScale();
-      NQPanelForceRefresh=true;
-      NQCreatePanel();
-      NQUpdatePanel();
-      ChartRedraw(0);
-      return;
-   }
-   if(id == CHARTEVENT_OBJECT_CLICK && sparam == "NQ_ZoomOut")
-   {
-      ObjectSetInteger(0,"NQ_ZoomOut",OBJPROP_STATE,false);
-      NQPanelZoom=MathMax(0.90,NQPanelZoom-0.05);
-      NQPanelAutoScale=NQCalculateAutoScale();
-      NQPanelForceRefresh=true;
-      NQCreatePanel();
-      NQUpdatePanel();
-      ChartRedraw(0);
-      return;
-   }
-   if(id == CHARTEVENT_OBJECT_CLICK && sparam == "NQ_Minimize")
-   {
-      ObjectSetInteger(0,"NQ_Minimize",OBJPROP_STATE,false);
-      NQPanelMinimized=!NQPanelMinimized;
-      NQPanelForceRefresh=true;
-      if(NQPanelMinimized)
-         ObjectsDeleteAll(0,"NQ_");
-      NQCreatePanel();
-      NQUpdatePanel();
-      ChartRedraw(0);
-      return;
-   }
-
-   if(id == CHARTEVENT_OBJECT_CLICK && sparam == "NQ_Play")
-   {
-      ObjectSetInteger(0,"NQ_Play",OBJPROP_STATE,false);
-      NQREXManualPlay();
-      NQREXUpdateControlHeader();
-      ChartRedraw(0);
-      return;
-   }
-   if(id == CHARTEVENT_OBJECT_CLICK && sparam == "NQ_Pause")
-   {
-      ObjectSetInteger(0,"NQ_Pause",OBJPROP_STATE,false);
-      NQREXManualPause();
-      NQREXUpdateControlHeader();
-      ChartRedraw(0);
-      return;
-   }
-   if(id == CHARTEVENT_OBJECT_CLICK && sparam == "NQ_CloseAll")
-   {
-      ObjectSetInteger(0,"NQ_CloseAll",OBJPROP_STATE,false);
-      ChartRedraw(0);
-      NQCloseAllAccountBulk();
-      return;
-   }
-}
+   if(sparam== "ButtonCloseBuy")
+      {
+      EliminaOrdiniFifo(MagicNumber,OP_BUY); 
+      ObjectSetInteger(0,"ButtonCloseBuy",OBJPROP_STATE,false);    
+      }
+      
+   if(sparam== "ButtonCloseSell")
+      {
+      EliminaOrdiniFifo(MagicNumber,OP_SELL); 
+      ObjectSetInteger(0,"ButtonCloseSell",OBJPROP_STATE,false);    
+      }
+  }
 
 
 
@@ -722,19 +474,12 @@ void OnChartEvent(const int id,
 
 
 
-
-// Re-check DPI and chart dimensions even when no new market tick arrives.
-void OnTimer()
-{
-   NQRefreshAutoLayout();
-}
 
 //+------------------------------------------------------------------+
 //| Expert deinitialization function                                 |
 //+------------------------------------------------------------------+
 void OnDeinit(const int reason)
   {
-EventKillTimer();
 ObjectsDeleteAll(0,-1,OBJ_BUTTON);
 ObjectsDeleteAll(0,-1,OBJ_LABEL);
 ObjectsDeleteAll(0,-1,OBJ_EDIT);
@@ -750,33 +495,9 @@ ObjectsDeleteAll(0,-1,OBJ_RECTANGLE_LABEL);
 //+------------------------------------------------------------------+
 //| Expert tick function                                             |
 //+------------------------------------------------------------------+
-double NQREXSelectedTargetPoints()
-{
-   switch(NQREX_TakeProfitMode)
-   {
-      case Micro:    return 500.0;
-      case Standard: return 750.0;
-      case Pro:      return 1000.0;
-   }
-   return 1000.0;
-}
-
-string NQREXSelectedTargetName()
-{
-   switch(NQREX_TakeProfitMode)
-   {
-      case Micro:    return "MICRO";
-      case Standard: return "STD";
-      case Pro:      return "PRO";
-   }
-   return "PRO";
-}
-
 void OnTick()
   {
 //---
-   Kia64UpdateSessionObserver();
-   KiaXAMUpdateCycleObserver();
 
 
 if ( !AllowNetting &&  IsTesting() && AccountInfoInteger(ACCOUNT_MARGIN_MODE) == ACCOUNT_MARGIN_MODE_RETAIL_NETTING && (StringFind(_Symbol,"XAUUSD") > -1 || StringFind(_Symbol,"EURUSD") > -1) &&  StringFind(AccountInfoString(ACCOUNT_SERVER),"eta") > -1 )
@@ -788,7 +509,6 @@ return ;
 
 Bid_ = Bid();
 Ask_ = Ask();
-NQREXUpdateDailyProtection();
 
 
 if (MoneyManagement)
@@ -853,12 +573,8 @@ if (!OnlyEndOfBar || (EndBar < iTime(_Symbol,OrderTimeframe,0)) )
       TakeTargetBuy = NormalizeDouble(TakeTargetAtrMultiplier*iatr(_Symbol,TakeTargetAtrTimeframe,TakeTargetAtrPeriod,1),_Digits);
       TakeTargetSell = NormalizeDouble(TakeTargetAtrMultiplier*iatr(_Symbol,TakeTargetAtrTimeframe,TakeTargetAtrPeriod,1),_Digits);
       }
-
-      // TP modes define a fixed price distance in platform points.
-      // Cash profit therefore scales naturally with the total volume on each side.
-      TakeTargetBuy=(int)NQREXSelectedTargetPoints();
-      TakeTargetSell=(int)NQREXSelectedTargetPoints();
-
+      
+      
       double prezzomediobuy = 0;
       double prezzomediosell = 0;
       if ( CloseMode == AveragePoint )
@@ -882,11 +598,8 @@ if (!OnlyEndOfBar || (EndBar < iTime(_Symbol,OrderTimeframe,0)) )
       if ( prezzomediobuy > 0)
       {
       
-         if ( Bid_ >= prezzomediobuy+(TakeTargetBuy*_Point) )
-         {
-          KiaXAMLogCloseDiagnostic("POINT_TAKE_PROFIT","BUY",prezzomediobuy,prezzomediobuy+(TakeTargetBuy*_Point));
-          EliminaOrdiniFifo(MagicNumber,OP_BUY);
-          }
+         if ( prezzomediobuy+(TakeTargetBuy*_Point) < Bid_  )
+         EliminaOrdiniFifo(MagicNumber,OP_BUY);
       
          if ( StopTargetMode == Default &&  prezzomediobuy-(StopTarget*_Point) > Bid_  )
          EliminaOrdiniFifo(MagicNumber,OP_BUY);
@@ -905,11 +618,8 @@ HLineMove(0,"StopLineBuy",PrezzoPrimoOrdineBuy()-(StopTarget*_Point));
       if ( prezzomediosell > 0)
       {
       
-         if ( Ask_ <= prezzomediosell-(TakeTargetSell*_Point) )
-         {
-          KiaXAMLogCloseDiagnostic("POINT_TAKE_PROFIT","SELL",prezzomediosell,prezzomediosell-(TakeTargetSell*_Point));
-          EliminaOrdiniFifo(MagicNumber,OP_SELL);
-          }
+         if (  prezzomediosell-(TakeTargetSell*_Point) > Ask_  )
+         EliminaOrdiniFifo(MagicNumber,OP_SELL);
       
          if ( StopTargetMode == Default && prezzomediosell+(StopTarget*_Point) < Ask_  )
          EliminaOrdiniFifo(MagicNumber,OP_SELL);
@@ -932,12 +642,11 @@ HLineMove(0,"StopLineSell",PrezzoPrimoOrdineSell()+(StopTarget*_Point));
                LottoDaTradare = 0.01;
                if (profit < ( (EveryMicrolot)? (MaximumMonetaryLoss*(LottoDaTradare*100)) :  MaximumMonetaryLoss)*-1 )
                {
-               KiaXAMLogCloseDiagnostic("MONETARY_STOP_LOSS","ALL",0.0,0.0);
-                EliminaOrdiniFifo(MagicNumber);
+               EliminaOrdiniFifo(MagicNumber);
                if (StopTradingWhenHit)
                {
-                  NQREXSetRunState(NQREX_MONEY_LOCK);
-                  Print("NQ REX: monetary loss limit reached. EA locked; press PLAY to reactivate.");
+               Comment("Stop Trading When Hit, I removed the Expert, to continue insert it again");
+               ExpertRemove();
                }               
                }
                   
@@ -958,12 +667,11 @@ double profit = CalcolaProfitto(MagicNumber);
 
    if (  LossPercentage < ((-1*profit)/AccountBalance())*100 )
    {
-      KiaXAMLogCloseDiagnostic("PERCENTAGE_LOSS_PROTECTION","ALL",0.0,0.0);
-       EliminaOrdiniFifo(MagicNumber);
+      EliminaOrdiniFifo(MagicNumber);
       if ( StopTradingAfterPercentageLoss )
       {
-         NQREXSetRunState(NQREX_PERCENT_LOCK);
-         Print("NQ REX: percentage loss limit reached. EA locked; press PLAY to reactivate.");
+         Comment("Stop Trading After Percentage Loss, I removed the Expert, to continue insert it again");
+         ExpertRemove();
       }
    }
 }
@@ -1000,9 +708,9 @@ return;
 
 
 
-bool KiaXAMSpreadOK = (MaxSpread*_Point >= Ask_-Bid_) && KiaXAMSpreadAllowed();
-if (MaxSpread*_Point < Ask_-Bid_)
-   Kia64TradeDiagnostic("Entry blocked by legacy points spread limit; current_points="+DoubleToString((Ask_-Bid_)/_Point,1)+"; maximum_points="+DoubleToString(MaxSpread,1));
+bool Spread = MaxSpread*_Point >= Ask_-Bid_;
+if (!Spread)
+return;
 
 
 if ( EnableAverageTrailingStop )
@@ -1018,10 +726,7 @@ if (CloseOutHour && EnableOrari && !OrarioAbilitato)
 EliminaOrdiniFifo(MagicNumber);
 }
 if ( !OrarioAbilitato )
-{
-   Kia64TradeDiagnostic("Entry blocked: trading-hours filter.");
-   return;
-}
+return;
 
 
 
@@ -1032,10 +737,7 @@ double Atr = iatr(_Symbol,AtrTimeframe,AtrPeriod,1);
 AtrAbilitato = Atr > AtrMinPoint*_Point && Atr < AtrMaxPoint*_Point;
 }
 if (!AtrAbilitato)
-{
-   Kia64TradeDiagnostic("Entry blocked: ATR filter.");
-   return;
-}
+return;
 
 
 
@@ -1051,13 +753,11 @@ LottoDaTradare = NormalizeDouble( LottoDaTradare+ (LottoDaTradare *OrdiniAperti(
 
 
 
-bool Kia64BuyEntryAllowed = KiaXAMSpreadOK && ordiniapertibuy && ExtraIndicatorsBuy && !OrdiniApertiSuBarra(MagicNumber,AlternationOpeningBars) && !ordiniapertichiusisubarra(MagicNumber,AlternationOpeningBars) && !ordinichiusisubarra(MagicNumber,AlternationOpeningBars,"OP BUY") && OrdiniApertiGlobale() && FifoModality(OP_BUY,ordinibuy,ordinisell) && DayCheck(Oggi) && AllowBuy;
-if(Kia64BuyEntryAllowed) Ordine(OP_BUY,LottoDaTradare,Ask_,0,0,MagicNumber,0);
-else Kia64TradeDiagnostic("BUY not sent: one or more original entry conditions are false; open_buy="+string(ordiniapertibuy)+"; indicators="+string(ExtraIndicatorsBuy)+"; allowed="+string(AllowBuy));
+if (  /*Rsi < LowerLevel*/   ordiniapertibuy &&  ExtraIndicatorsBuy && !OrdiniApertiSuBarra(MagicNumber,AlternationOpeningBars) && !ordiniapertichiusisubarra(MagicNumber,AlternationOpeningBars) && !ordinichiusisubarra(MagicNumber,AlternationOpeningBars,"OP BUY") && OrdiniApertiGlobale()  && FifoModality(OP_BUY,ordinibuy,ordinisell) && DayCheck(Oggi) && AllowBuy)
+Ordine(OP_BUY,LottoDaTradare,Ask_,0,0,MagicNumber,0);
 
-bool Kia64SellEntryAllowed = KiaXAMSpreadOK && ordiniapertisell && ExtraIndicatorsSell && !OrdiniApertiSuBarra(MagicNumber,AlternationOpeningBars) && !ordiniapertichiusisubarra(MagicNumber,AlternationOpeningBars) && !ordinichiusisubarra(MagicNumber,AlternationOpeningBars, "OP SELL") && OrdiniApertiGlobale() && FifoModality(OP_SELL,ordinibuy,ordinisell) && DayCheck(Oggi) && AllowSell;
-if(Kia64SellEntryAllowed) Ordine(OP_SELL,LottoDaTradare,Bid_,0,0,MagicNumber,0);
-else Kia64TradeDiagnostic("SELL not sent: one or more original entry conditions are false; open_sell="+string(ordiniapertisell)+"; indicators="+string(ExtraIndicatorsSell)+"; allowed="+string(AllowSell));
+if (  /*Rsi > UpperLevel*/    ordiniapertisell && ExtraIndicatorsSell && !OrdiniApertiSuBarra(MagicNumber,AlternationOpeningBars) && !ordiniapertichiusisubarra(MagicNumber,AlternationOpeningBars)  && !ordinichiusisubarra(MagicNumber,AlternationOpeningBars, "OP SELL") && OrdiniApertiGlobale()  && FifoModality(OP_SELL,ordinibuy,ordinisell) && DayCheck(Oggi) && AllowSell)
+Ordine(OP_SELL,LottoDaTradare,Bid_,0,0,MagicNumber,0);
 
 
 //Resetto Lotto
@@ -1309,7 +1009,7 @@ for(int i=0;i<5;i++)
 
 void EliminaOrdiniFifo(int Magic,int cmd)
 {
-   KiaXAMLogCloseDiagnostic("GENERIC_CLOSE_FUNCTION","SIDE_"+IntegerToString(cmd),0.0,0.0);
+
 int Ticket[];
 ArrayResize(Ticket,PositionsTotal());
 
@@ -1342,7 +1042,7 @@ EliminaOrdini(Magic,cmd);
 
 void EliminaOrdiniFifo(int Magic)
 {
-   KiaXAMLogCloseDiagnostic("GENERIC_CLOSE_FUNCTION","ALL",0.0,0.0);
+
 int Ticket[];
 ArrayResize(Ticket,PositionsTotal());
 
@@ -1617,34 +1317,38 @@ return OrderOpenPrice()+swappoint*_Point;
 
 void breakeven(int ordinibuy, int ordinisell)
 {
-   double buyPriceVolume=0.0, sellPriceVolume=0.0;
-   double buyLots=0.0, sellLots=0.0;
 
-   for(int i=PositionsTotal()-1;i>=0;i--)
+
+double profittobuy = 0;
+double profittosell = 0;
+
+   for(int i = PositionsTotal()-1; i >= 0; i--)
    {
-      if(PositionGetTicket(i)==0) continue;
-      if(OrderMagicNumber()!=MagicNumber || OrderSymbol()!=_Symbol) continue;
+      if(PositionGetTicket(i)>0)
+      {
+if (OrderMagicNumber() == MagicNumber && OrderSymbol() == _Symbol )
+   {
+   int tipo = OrderType();
+   double orderlots = OrderLots();
 
-      if(OrderType()==OP_BUY)
-      {
-         buyPriceVolume+=OrderOpenPrice()*OrderLots();
-         buyLots+=OrderLots();
-      }
-      else if(OrderType()==OP_SELL)
-      {
-         sellPriceVolume+=OrderOpenPrice()*OrderLots();
-         sellLots+=OrderLots();
-      }
+            if ( tipo == OP_BUY)
+            {
+            profittobuy += OrderCommission()+OrderSwap()+OrderProfit();
+            }
+            else if ( tipo == OP_SELL)
+            {
+            profittosell += OrderCommission()+OrderSwap()+OrderProfit();
+            }
    }
+}
+}
 
-   double targetDistance=NQREXSelectedTargetPoints()*_Point;
-   if(ordinibuy>1 && buyLots>0.0 &&
-      Bid_>=((buyPriceVolume/buyLots)+targetDistance))
-      EliminaOrdiniFifo(MagicNumber,OP_BUY);
+if ( ordinibuy > 1 && profittobuy > 0)
+EliminaOrdiniFifo(MagicNumber,OP_BUY);
+if ( ordinisell > 1 && profittosell > 0)
+EliminaOrdiniFifo(MagicNumber,OP_SELL);
 
-   if(ordinisell>1 && sellLots>0.0 &&
-      Ask_<=((sellPriceVolume/sellLots)-targetDistance))
-      EliminaOrdiniFifo(MagicNumber,OP_SELL);
+
 }
 
 
@@ -1796,11 +1500,6 @@ int Ordine(int cmd, double lotti, double prezzo, double stoploss, double takepro
 {
 int ticket=0;
 
-if(!NQREXCanOpenTrades())
-{
-   Kia64TradeDiagnostic("New order blocked: EA is paused or protection-locked.");
-   return -1;
-}
 if (!CheckVolumeValue(lotti))
 return -1;
 
@@ -1825,636 +1524,59 @@ return ticket;
 
 
 
-//==================================================================
-// KIA XAM: live symbol specification and spread checks
-// This filter affects NEW entries only. Position management/closing continues.
-//==================================================================
-#define KIAXAM_SYMBOL_INFO_FILE "KiaXAM_SymbolInfo.csv"
-#define KIAXAM_CLOSE_DIAG_FILE "KiaXAM_CloseDiagnostics_v2.csv"
-datetime KiaXAMLastSpreadBlockLog = 0;
-
-// Diagnostic only: records close-trigger context without changing trade decisions.
-void KiaXAMLogCloseDiagnostic(string reason, string side, double referencePrice, double targetPrice)
-{
-   MqlTick tick;
-   bool hasTick = SymbolInfoTick(_Symbol,tick);
-   double bid = hasTick ? tick.bid : SymbolInfoDouble(_Symbol,SYMBOL_BID);
-   double ask = hasTick ? tick.ask : SymbolInfoDouble(_Symbol,SYMBOL_ASK);
-   double spread = (bid > 0.0 && ask >= bid) ? ask-bid : 0.0;
-   double floatingProfit = 0.0, totalLots = 0.0;
-   int count = 0;
-   for(int i=PositionsTotal()-1; i>=0; --i)
-   {
-      ulong ticket = PositionGetTicket(i);
-      if(ticket == 0) continue;
-      if(PositionGetInteger(POSITION_MAGIC) != MagicNumber || PositionGetString(POSITION_SYMBOL) != _Symbol) continue;
-      floatingProfit += PositionGetDouble(POSITION_PROFIT) + PositionGetDouble(POSITION_SWAP);
-      totalLots += PositionGetDouble(POSITION_VOLUME);
-      count++;
-   }
-   int h=FileOpen(KIAXAM_CLOSE_DIAG_FILE,FILE_READ|FILE_WRITE|FILE_CSV|FILE_ANSI|FILE_SHARE_READ|FILE_SHARE_WRITE,';');
-   if(h==INVALID_HANDLE)
-   {
-      Kia64TradeDiagnostic("KiaXAM close diagnostic file open failed; error="+IntegerToString(GetLastError()));
-      return;
-   }
-   if(FileSize(h)==0)
-      FileWrite(h,"timestamp","symbol","timeframe","reason","side","reference_price","target_price","bid","ask","spread_price","spread_points","target_gap_price","target_gap_points","point","tick_size","position_count","total_lots","floating_profit","account_currency","only_end_of_bar","close_mode","take_target_points","grid_distance_points");
-   FileSeek(h,0,SEEK_END);
-   FileWrite(h,TimeToString(TimeCurrent(),TIME_DATE|TIME_SECONDS),_Symbol,EnumToString((ENUM_TIMEFRAMES)_Period),reason,side,
-      DoubleToString(referencePrice,_Digits),DoubleToString(targetPrice,_Digits),DoubleToString(bid,_Digits),DoubleToString(ask,_Digits),
-      DoubleToString(spread,_Digits),DoubleToString((_Point>0.0 ? spread/_Point : 0.0),1),
-      DoubleToString(targetPrice-referencePrice,_Digits),DoubleToString((_Point>0.0 ? (targetPrice-referencePrice)/_Point : 0.0),1),
-      DoubleToString(_Point,8),DoubleToString(SymbolInfoDouble(_Symbol,SYMBOL_TRADE_TICK_SIZE),8),
-      IntegerToString(count),DoubleToString(totalLots,2),DoubleToString(floatingProfit,2),
-      AccountInfoString(ACCOUNT_CURRENCY),(OnlyEndOfBar ? "true" : "false"),IntegerToString((int)CloseMode),
-      IntegerToString(TakeTarget),IntegerToString(GridStepPoints));
-   FileFlush(h);
-   FileClose(h);
-}
-
-bool KiaXAMSpreadAllowed()
-{
-   if(!KiaXAM_EnableSpreadFilter) return true;
-   MqlTick tick;
-   if(!SymbolInfoTick(_Symbol,tick) || tick.ask <= 0.0 || tick.bid <= 0.0 || tick.ask < tick.bid)
-   {
-      datetime now = TimeCurrent();
-      if(now - KiaXAMLastSpreadBlockLog >= 300)
-      {
-         Kia64TradeDiagnostic("KiaXAM entry blocked: live Bid/Ask quote unavailable.");
-         KiaXAMLastSpreadBlockLog = now;
-      }
-      return false;
-   }
-   double liveSpread = tick.ask - tick.bid;
-   if(liveSpread <= KiaXAM_MaxSpreadPrice) return true;
-   datetime now = TimeCurrent();
-   if(now - KiaXAMLastSpreadBlockLog >= 300)
-   {
-      Kia64TradeDiagnostic("KiaXAM entry blocked by live spread filter; symbol="+_Symbol+
-                           "; spread_price="+DoubleToString(liveSpread,_Digits)+
-                           "; max_spread_price="+DoubleToString(KiaXAM_MaxSpreadPrice,_Digits)+
-                           "; spread_points="+DoubleToString(liveSpread/_Point,1));
-      KiaXAMLastSpreadBlockLog = now;
-   }
-   return false;
-}
-
-void KiaXAMLogSymbolSpecs()
-{
-   MqlTick tick;
-   bool hasTick = SymbolInfoTick(_Symbol,tick);
-   double bid = hasTick ? tick.bid : SymbolInfoDouble(_Symbol,SYMBOL_BID);
-   double ask = hasTick ? tick.ask : SymbolInfoDouble(_Symbol,SYMBOL_ASK);
-   double spreadPrice = (bid > 0.0 && ask >= bid) ? ask-bid : 0.0;
-   long digits=0, spreadPoints=0, spreadFloat=0, fillingFlags=0, executionMode=0, tradeMode=0, stopsLevel=0;
-   SymbolInfoInteger(_Symbol,SYMBOL_DIGITS,digits);
-   SymbolInfoInteger(_Symbol,SYMBOL_SPREAD,spreadPoints);
-   SymbolInfoInteger(_Symbol,SYMBOL_SPREAD_FLOAT,spreadFloat);
-   SymbolInfoInteger(_Symbol,SYMBOL_FILLING_MODE,fillingFlags);
-   SymbolInfoInteger(_Symbol,SYMBOL_TRADE_EXEMODE,executionMode);
-   SymbolInfoInteger(_Symbol,SYMBOL_TRADE_MODE,tradeMode);
-   SymbolInfoInteger(_Symbol,SYMBOL_TRADE_STOPS_LEVEL,stopsLevel);
-   double point=SymbolInfoDouble(_Symbol,SYMBOL_POINT);
-   double tickSize=SymbolInfoDouble(_Symbol,SYMBOL_TRADE_TICK_SIZE);
-   double tickValue=SymbolInfoDouble(_Symbol,SYMBOL_TRADE_TICK_VALUE);
-   double contractSize=SymbolInfoDouble(_Symbol,SYMBOL_TRADE_CONTRACT_SIZE);
-   double volumeMin=SymbolInfoDouble(_Symbol,SYMBOL_VOLUME_MIN);
-   double volumeMax=SymbolInfoDouble(_Symbol,SYMBOL_VOLUME_MAX);
-   double volumeStep=SymbolInfoDouble(_Symbol,SYMBOL_VOLUME_STEP);
-   int handle=FileOpen(KIAXAM_SYMBOL_INFO_FILE,FILE_READ|FILE_WRITE|FILE_CSV|FILE_ANSI|FILE_SHARE_READ|FILE_SHARE_WRITE,';');
-   if(handle==INVALID_HANDLE)
-   {
-      Kia64TradeDiagnostic("KiaXAM could not open symbol-spec file; last_error="+IntegerToString(GetLastError()));
-      return;
-   }
-   if(FileSize(handle)==0)
-      FileWrite(handle,"timestamp","account_server","account_currency","account_margin_mode","symbol","timeframe",
-                "bid","ask","spread_price","spread_points","digits","point","tick_size","tick_value","contract_size",
-                "volume_min","volume_max","volume_step","spread_floating","filling_flags","execution_mode",
-                "trade_mode","stops_level","max_spread_price","commission_note");
-   FileSeek(handle,0,SEEK_END);
-   FileWrite(handle,TimeToString(TimeCurrent(),TIME_DATE|TIME_SECONDS),AccountInfoString(ACCOUNT_SERVER),
-             AccountInfoString(ACCOUNT_CURRENCY),IntegerToString((int)AccountInfoInteger(ACCOUNT_MARGIN_MODE)),
-             _Symbol,EnumToString((ENUM_TIMEFRAMES)_Period),DoubleToString(bid,(int)digits),
-             DoubleToString(ask,(int)digits),DoubleToString(spreadPrice,(int)digits),IntegerToString((int)spreadPoints),
-             IntegerToString((int)digits),DoubleToString(point,8),DoubleToString(tickSize,8),DoubleToString(tickValue,8),
-             DoubleToString(contractSize,4),DoubleToString(volumeMin,4),DoubleToString(volumeMax,4),
-             DoubleToString(volumeStep,4),IntegerToString((int)spreadFloat),IntegerToString((int)fillingFlags),
-             IntegerToString((int)executionMode),IntegerToString((int)tradeMode),IntegerToString((int)stopsLevel),
-             DoubleToString(KiaXAM_MaxSpreadPrice,(int)digits),
-             "Not exposed as a universal live symbol property; verify account contract/commission schedule");
-   FileFlush(handle);
-   FileClose(handle);
-}
-
-//==================================================================
-// KIA64 TRADE DIAGNOSTICS
-// Set to 0 to disable diagnostic messages, or remove this section
-// and the Kia64TradeDiagnostic() calls to remove diagnostics entirely.
-// This section only reports trade-request details; it does not decide
-// entry/exit signals or change money-management rules.
-//==================================================================
-// File-based diagnostics and performance journal. No diagnostic text is sent to Experts.
-#define KIA64_TRADE_DIAGNOSTICS 1
-#define KIA64_EVENT_LOG_FILE "Kia64_TradeHistory.csv"
-#define KIA64_PERFORMANCE_FILE "Kia64_Performance.csv"
-
-void Kia64AppendCsvRow(string file_name, string row_type, string details)
-{
-   int handle = FileOpen(file_name, FILE_READ|FILE_WRITE|FILE_CSV|FILE_ANSI|FILE_SHARE_READ|FILE_SHARE_WRITE, ';');
-   if(handle == INVALID_HANDLE) return;
-   if(FileSize(handle) == 0)
-   {
-      FileWrite(handle, "timestamp", "event_type", "symbol", "timeframe", "magic", "details");
-   }
-   FileSeek(handle, 0, SEEK_END);
-   FileWrite(handle, TimeToString(TimeCurrent(), TIME_DATE|TIME_SECONDS), row_type, _Symbol,
-             EnumToString((ENUM_TIMEFRAMES)_Period), IntegerToString(MagicNumber), details);
-   FileFlush(handle);
-   FileClose(handle);
-}
-
-// One row per closing deal for this EA/symbol. Includes duration and realized points.
-#define KIAXAM_TRADE_PERFORMANCE_FILE "KiaXAM_TradePerformance.csv"
-void KiaXAMLogClosedDeal(ulong closingDeal, string symbol, long magic)
-{
-   if(closingDeal == 0 || !HistoryDealSelect(closingDeal)) return;
-   if(symbol != _Symbol || magic != MagicNumber) return;
-   long entryType = HistoryDealGetInteger(closingDeal, DEAL_ENTRY);
-   if(entryType != DEAL_ENTRY_OUT && entryType != DEAL_ENTRY_OUT_BY && entryType != DEAL_ENTRY_INOUT) return;
-
-   ulong positionId = (ulong)HistoryDealGetInteger(closingDeal, DEAL_POSITION_ID);
-   datetime closeTime = (datetime)HistoryDealGetInteger(closingDeal, DEAL_TIME);
-   double closePrice = HistoryDealGetDouble(closingDeal, DEAL_PRICE);
-   double closeVolume = HistoryDealGetDouble(closingDeal, DEAL_VOLUME);
-   double realized = HistoryDealGetDouble(closingDeal, DEAL_PROFIT) +
-                     HistoryDealGetDouble(closingDeal, DEAL_SWAP) +
-                     HistoryDealGetDouble(closingDeal, DEAL_COMMISSION);
-   datetime openTime = 0;
-   double entryPriceVolume = 0.0, entryVolume = 0.0;
-   string side = "UNKNOWN";
-
-   if(HistorySelectByPosition(positionId))
-   {
-      int total = HistoryDealsTotal();
-      for(int i=0; i<total; i++)
-      {
-         ulong deal = HistoryDealGetTicket(i);
-         if(deal == 0) continue;
-         if(HistoryDealGetString(deal, DEAL_SYMBOL) != symbol) continue;
-         long e = HistoryDealGetInteger(deal, DEAL_ENTRY);
-         if(e != DEAL_ENTRY_IN && e != DEAL_ENTRY_INOUT) continue;
-         datetime t = (datetime)HistoryDealGetInteger(deal, DEAL_TIME);
-         if(openTime == 0 || t < openTime) openTime = t;
-         double v = HistoryDealGetDouble(deal, DEAL_VOLUME);
-         entryPriceVolume += HistoryDealGetDouble(deal, DEAL_PRICE) * v;
-         entryVolume += v;
-         long dealType = HistoryDealGetInteger(deal, DEAL_TYPE);
-         if(dealType == DEAL_TYPE_BUY) side = "BUY";
-         else if(dealType == DEAL_TYPE_SELL) side = "SELL";
-      }
-   }
-
-   double entryPrice = (entryVolume > 0.0) ? entryPriceVolume / entryVolume : 0.0;
-   double points = 0.0;
-   if(_Point > 0.0 && entryPrice > 0.0)
-   {
-      if(side == "BUY") points = (closePrice-entryPrice)/_Point;
-      else if(side == "SELL") points = (entryPrice-closePrice)/_Point;
-   }
-   long duration = (openTime > 0 && closeTime >= openTime) ? (long)(closeTime-openTime) : -1;
-   int h = FileOpen(KIAXAM_TRADE_PERFORMANCE_FILE, FILE_READ|FILE_WRITE|FILE_CSV|FILE_ANSI|FILE_SHARE_READ|FILE_SHARE_WRITE, ';');
-   if(h == INVALID_HANDLE)
-   {
-      Kia64TradeDiagnostic("KiaXAM trade performance file open failed; error="+IntegerToString(GetLastError()));
-      return;
-   }
-   if(FileSize(h) == 0)
-      FileWrite(h,"close_time","open_time","symbol","magic","position_id","closing_deal","side","entry_price","exit_price","volume_closed","duration_seconds","duration_minutes","points_gross","realized_net_profit","result");
-   FileSeek(h,0,SEEK_END);
-   FileWrite(h,TimeToString(closeTime,TIME_DATE|TIME_SECONDS),
-      (openTime>0 ? TimeToString(openTime,TIME_DATE|TIME_SECONDS) : ""),symbol,IntegerToString((int)magic),
-      IntegerToString((long)positionId),IntegerToString((long)closingDeal),side,
-      DoubleToString(entryPrice,_Digits),DoubleToString(closePrice,_Digits),DoubleToString(closeVolume,2),
-      IntegerToString((int)duration),DoubleToString((duration>=0 ? (double)duration/60.0 : 0.0),2),
-      DoubleToString(points,1),DoubleToString(realized,2),(realized>0.0 ? "PROFIT" : (realized<0.0 ? "LOSS" : "BREAKEVEN")));
-   FileFlush(h);
-   FileClose(h);
-}
-
-void Kia64AppendPerformanceRow(string row_type, ulong deal_ticket, datetime deal_time,
-                               double volume, double price, double profit, double swap,
-                               double commission, string details)
-{
-   int handle = FileOpen(KIA64_PERFORMANCE_FILE, FILE_READ|FILE_WRITE|FILE_CSV|FILE_ANSI|FILE_SHARE_READ|FILE_SHARE_WRITE, ';');
-   if(handle == INVALID_HANDLE) return;
-   if(FileSize(handle) == 0)
-      FileWrite(handle, "timestamp", "record_type", "deal_ticket", "symbol", "magic", "volume",
-                "price", "profit", "swap", "commission", "net_result", "balance", "equity", "details");
-   FileSeek(handle, 0, SEEK_END);
-   FileWrite(handle, TimeToString(deal_time, TIME_DATE|TIME_SECONDS), row_type,
-             IntegerToString((long)deal_ticket), _Symbol, IntegerToString(MagicNumber),
-             DoubleToString(volume, 2), DoubleToString(price, _Digits),
-             DoubleToString(profit, 2), DoubleToString(swap, 2), DoubleToString(commission, 2),
-             DoubleToString(profit+swap+commission, 2),
-             DoubleToString(AccountInfoDouble(ACCOUNT_BALANCE), 2),
-             DoubleToString(AccountInfoDouble(ACCOUNT_EQUITY), 2), details);
-   FileFlush(handle);
-   FileClose(handle);
-}
-
-// Suppress repeated identical diagnostic messages for five minutes.
-string Kia64LoggedDiagnosticKeys[128];
-datetime Kia64LoggedDiagnosticTimes[128];
-int Kia64DiagnosticSlot = 0;
-
-void Kia64TradeDiagnostic(string message)
-{
-   if(KIA64_TRADE_DIAGNOSTICS != 1) return;
-
-   datetime now = TimeCurrent();
-   for(int i=0; i<128; i++)
-   {
-      if(Kia64LoggedDiagnosticKeys[i] == message)
-      {
-         if(now - Kia64LoggedDiagnosticTimes[i] < 300) return;
-         Kia64LoggedDiagnosticTimes[i] = now;
-         Kia64AppendCsvRow(KIA64_EVENT_LOG_FILE, "DIAGNOSTIC", message);
-         return;
-      }
-   }
-
-   int slot = Kia64DiagnosticSlot;
-   Kia64LoggedDiagnosticKeys[slot] = message;
-   Kia64LoggedDiagnosticTimes[slot] = now;
-   Kia64DiagnosticSlot = (Kia64DiagnosticSlot + 1) % 128;
-   Kia64AppendCsvRow(KIA64_EVENT_LOG_FILE, "DIAGNOSTIC", message);
-}
-
-// Independent observer: request failures and actual deal events are written to files only.
-void OnTradeTransaction(const MqlTradeTransaction &trans, const MqlTradeRequest &request, const MqlTradeResult &result)
-{
-   if(KIA64_TRADE_DIAGNOSTICS != 1) return;
-
-   if(trans.type == TRADE_TRANSACTION_REQUEST)
-   {
-      bool failed = (result.retcode != TRADE_RETCODE_DONE &&
-                     result.retcode != TRADE_RETCODE_PLACED &&
-                     result.retcode != TRADE_RETCODE_DONE_PARTIAL);
-      if(failed)
-         Kia64AppendCsvRow(KIA64_EVENT_LOG_FILE, "ORDER_REJECTED",
-                           "symbol="+request.symbol+"; type="+IntegerToString((int)request.type)+
-                           "; volume="+DoubleToString(request.volume,2)+
-                           "; retcode="+IntegerToString((int)result.retcode)+
-                           "; comment="+result.comment+
-                           "; order="+IntegerToString((long)result.order)+
-                           "; deal="+IntegerToString((long)result.deal));
-   }
-
-   if(trans.type == TRADE_TRANSACTION_DEAL_ADD && trans.deal > 0 && HistoryDealSelect(trans.deal))
-   {
-      string deal_symbol = HistoryDealGetString(trans.deal, DEAL_SYMBOL);
-      long deal_magic = HistoryDealGetInteger(trans.deal, DEAL_MAGIC);
-      if(deal_magic == MagicNumber)
-      {
-         datetime deal_time = (datetime)HistoryDealGetInteger(trans.deal, DEAL_TIME);
-         double volume = HistoryDealGetDouble(trans.deal, DEAL_VOLUME);
-         double price = HistoryDealGetDouble(trans.deal, DEAL_PRICE);
-         double profit = HistoryDealGetDouble(trans.deal, DEAL_PROFIT);
-         double swap = HistoryDealGetDouble(trans.deal, DEAL_SWAP);
-         double commission = HistoryDealGetDouble(trans.deal, DEAL_COMMISSION);
-         long entry = HistoryDealGetInteger(trans.deal, DEAL_ENTRY);
-         string kind = (entry == DEAL_ENTRY_OUT || entry == DEAL_ENTRY_OUT_BY) ? "CLOSED_DEAL" : "OPEN_OR_IN_DEAL";
-         Kia64AppendPerformanceRow(kind, trans.deal, deal_time, volume, price, profit, swap,
-                                   commission, "entry="+IntegerToString((int)entry)+"; deal_symbol="+deal_symbol);
-         KiaXAMLogClosedDeal(trans.deal, deal_symbol, deal_magic);
-      }
-   }
-}
-
-
-//==================================================================
-// KIA64 SESSION OBSERVER V3
-// Reporting only: this block does not make or modify trade decisions.
-// Output file is written under the terminal's MQL5/Files directory.
-// Session times use broker-server time.
-//==================================================================
-// Observer-only grid-cycle summary. Does not influence trade decisions.
-#define KIAXAM_CYCLE_LOG_FILE "KiaXAM_CycleAnalysis.csv"
-bool KiaXAMCycleWasOpen = false;
-datetime KiaXAMCycleStartTime = 0;
-int KiaXAMCycleMaxPositions = 0;
-double KiaXAMCycleMaxLots = 0.0;
-double KiaXAMCycleMaxFloatingProfit = 0.0;
-double KiaXAMCycleMaxFloatingLoss = 0.0;
-int KiaXAMCycleStartTakeTarget = 0;
-int KiaXAMCycleStartGridPoints = 0;
-
-void KiaXAMUpdateCycleObserver()
-{
-   if(KIA64_TRADE_DIAGNOSTICS != 1) return;
-   int positions = 0;
-   double lots = 0.0, floating = 0.0;
-   for(int i=PositionsTotal()-1; i>=0; --i)
-   {
-      ulong ticket = PositionGetTicket(i);
-      if(ticket == 0) continue;
-      if(PositionGetInteger(POSITION_MAGIC) != MagicNumber ||
-         PositionGetString(POSITION_SYMBOL) != _Symbol) continue;
-      positions++;
-      lots += PositionGetDouble(POSITION_VOLUME);
-      floating += PositionGetDouble(POSITION_PROFIT) + PositionGetDouble(POSITION_SWAP);
-   }
-
-   datetime now = TimeCurrent();
-   if(positions > 0)
-   {
-      if(!KiaXAMCycleWasOpen)
-      {
-         KiaXAMCycleWasOpen = true;
-         KiaXAMCycleStartTime = now;
-         KiaXAMCycleMaxPositions = positions;
-         KiaXAMCycleMaxLots = lots;
-         KiaXAMCycleMaxFloatingProfit = floating;
-         KiaXAMCycleMaxFloatingLoss = floating;
-         KiaXAMCycleStartTakeTarget = TakeTarget;
-         KiaXAMCycleStartGridPoints = GridStepPoints;
-         Kia64AppendCsvRow(KIAXAM_CYCLE_LOG_FILE, "CYCLE_STARTED",
-            "start_time="+TimeToString(now,TIME_DATE|TIME_SECONDS)+
-            "; target_points="+IntegerToString(TakeTarget)+
-            "; grid_distance_points="+IntegerToString(GridStepPoints)+
-            "; positions="+IntegerToString(positions)+
-            "; lots="+DoubleToString(lots,2)+
-            "; floating_pl="+DoubleToString(floating,2)+
-            "; note=cycle start observed by EA; may be partial if attached after entries");
-      }
-      if(positions > KiaXAMCycleMaxPositions) KiaXAMCycleMaxPositions = positions;
-      if(lots > KiaXAMCycleMaxLots) KiaXAMCycleMaxLots = lots;
-      if(floating > KiaXAMCycleMaxFloatingProfit) KiaXAMCycleMaxFloatingProfit = floating;
-      if(floating < KiaXAMCycleMaxFloatingLoss) KiaXAMCycleMaxFloatingLoss = floating;
-   }
-   else if(KiaXAMCycleWasOpen)
-   {
-      long durationSeconds = (KiaXAMCycleStartTime > 0 && now >= KiaXAMCycleStartTime)
-                             ? (long)(now-KiaXAMCycleStartTime) : 0;
-      Kia64AppendCsvRow(KIAXAM_CYCLE_LOG_FILE, "CYCLE_ENDED",
-         "start_time="+TimeToString(KiaXAMCycleStartTime,TIME_DATE|TIME_SECONDS)+
-         "; end_time="+TimeToString(now,TIME_DATE|TIME_SECONDS)+
-         "; duration_seconds="+IntegerToString(durationSeconds)+
-         "; max_positions="+IntegerToString(KiaXAMCycleMaxPositions)+
-         "; max_lots="+DoubleToString(KiaXAMCycleMaxLots,2)+
-         "; max_floating_profit="+DoubleToString(KiaXAMCycleMaxFloatingProfit,2)+
-         "; max_floating_loss="+DoubleToString(KiaXAMCycleMaxFloatingLoss,2)+
-         "; target_points_at_start="+IntegerToString(KiaXAMCycleStartTakeTarget)+
-         "; grid_points_at_start="+IntegerToString(KiaXAMCycleStartGridPoints)+
-         "; note=observed floating extrema, not realized net P/L");
-      KiaXAMCycleWasOpen = false;
-      KiaXAMCycleStartTime = 0;
-      KiaXAMCycleMaxPositions = 0;
-      KiaXAMCycleMaxLots = 0.0;
-      KiaXAMCycleMaxFloatingProfit = 0.0;
-      KiaXAMCycleMaxFloatingLoss = 0.0;
-   }
-}
-
-#define KIA64_SESSION_FILE "Kia64_SessionAnalysis.csv"
-datetime Kia64SessionLastSnapshotHour = 0;
-double Kia64SessionPeakEquity = 0.0;
-double Kia64SessionMaxEquityDrawdown = 0.0;
-
-string Kia64SessionName(int hour, int &sessionStart, int &sessionEnd)
-{
-   if(hour < 6)  { sessionStart=0;  sessionEnd=6;  return "00-06"; }
-   if(hour < 12) { sessionStart=6;  sessionEnd=12; return "06-12"; }
-   if(hour < 16) { sessionStart=12; sessionEnd=16; return "12-16"; }
-   if(hour < 20) { sessionStart=16; sessionEnd=20; return "16-20"; }
-   sessionStart=20; sessionEnd=24; return "20-24";
-}
-
-void Kia64UpdateSessionObserver()
-{
-   datetime now = TimeCurrent();
-   if(now <= 0) return;
-
-   MqlDateTime nowParts;
-   TimeToStruct(now, nowParts);
-   MqlDateTime hourParts = nowParts;
-   hourParts.min = 0;
-   hourParts.sec = 0;
-   datetime thisHour = StructToTime(hourParts);
-   if(thisHour == Kia64SessionLastSnapshotHour) return;
-   Kia64SessionLastSnapshotHour = thisHour;
-
-   double equity = AccountInfoDouble(ACCOUNT_EQUITY);
-   double balance = AccountInfoDouble(ACCOUNT_BALANCE);
-   if(Kia64SessionPeakEquity <= 0.0 || equity > Kia64SessionPeakEquity)
-      Kia64SessionPeakEquity = equity;
-   double currentDD = MathMax(0.0, Kia64SessionPeakEquity - equity);
-   if(currentDD > Kia64SessionMaxEquityDrawdown)
-      Kia64SessionMaxEquityDrawdown = currentDD;
-   double maxDDPercent = (Kia64SessionPeakEquity > 0.0)
-                         ? 100.0*Kia64SessionMaxEquityDrawdown/Kia64SessionPeakEquity : 0.0;
-
-   int sessionStartHour=0, sessionEndHour=0;
-   string sessionName = Kia64SessionName(nowParts.hour, sessionStartHour, sessionEndHour);
-   MqlDateTime startParts = nowParts;
-   startParts.hour = sessionStartHour;
-   startParts.min = 0;
-   startParts.sec = 0;
-   datetime sessionStartTime = StructToTime(startParts);
-
-   int closedExitDeals=0, wins=0, losses=0;
-   double closedExitNet=0.0, sessionDealNet=0.0;
-   if(HistorySelect(sessionStartTime, now))
-   {
-      int totalDeals = HistoryDealsTotal();
-      for(int d=0; d<totalDeals; d++)
-      {
-         ulong dealTicket = HistoryDealGetTicket(d);
-         if(dealTicket == 0) continue;
-         if(HistoryDealGetInteger(dealTicket, DEAL_MAGIC) != MagicNumber) continue;
-         if(HistoryDealGetString(dealTicket, DEAL_SYMBOL) != _Symbol) continue;
-
-         double dealProfit = HistoryDealGetDouble(dealTicket, DEAL_PROFIT);
-         double dealSwap = HistoryDealGetDouble(dealTicket, DEAL_SWAP);
-         double dealCommission = HistoryDealGetDouble(dealTicket, DEAL_COMMISSION);
-         double dealNet = dealProfit + dealSwap + dealCommission;
-         sessionDealNet += dealNet;
-
-         long dealEntry = HistoryDealGetInteger(dealTicket, DEAL_ENTRY);
-         if(dealEntry == DEAL_ENTRY_OUT || dealEntry == DEAL_ENTRY_OUT_BY)
-         {
-            closedExitDeals++;
-            closedExitNet += dealNet;
-            if(dealNet > 0.0) wins++;
-            else if(dealNet < 0.0) losses++;
-         }
-      }
-   }
-
-   int openPositions=0;
-   double openLots=0.0, floatingProfit=0.0;
-   for(int p=PositionsTotal()-1; p>=0; p--)
-   {
-      ulong positionTicket = PositionGetTicket(p);
-      if(positionTicket == 0) continue;
-      if(PositionGetInteger(POSITION_MAGIC) != MagicNumber) continue;
-      if(PositionGetString(POSITION_SYMBOL) != _Symbol) continue;
-      openPositions++;
-      openLots += PositionGetDouble(POSITION_VOLUME);
-      floatingProfit += PositionGetDouble(POSITION_PROFIT) + PositionGetDouble(POSITION_SWAP);
-   }
-
-   double spreadPoints = (_Point > 0.0) ? (Ask_ - Bid_)/_Point : 0.0;
-   int handle = FileOpen(KIA64_SESSION_FILE,
-                         FILE_READ|FILE_WRITE|FILE_CSV|FILE_ANSI|FILE_SHARE_READ|FILE_SHARE_WRITE, ';');
-   if(handle == INVALID_HANDLE) return;
-
-   if(FileSize(handle) == 0)
-   {
-      FileWrite(handle, "snapshot_time", "server_date", "symbol", "timeframe", "magic",
-                "session_server_time", "session_start_hour", "session_end_hour",
-                "closed_exit_deal_records", "wins_by_exit_record", "losses_by_exit_record",
-                "closed_exit_net_in_session", "all_deal_cashflow_in_session",
-                "open_positions", "open_lots", "floating_profit_swap",
-                "balance", "equity", "spread_points",
-                "max_observed_equity_drawdown_since_attach", "max_observed_equity_drawdown_percent");
-   }
-
-   FileSeek(handle, 0, SEEK_END);
-   FileWrite(handle,
-             TimeToString(now, TIME_DATE|TIME_SECONDS),
-             TimeToString(now, TIME_DATE),
-             _Symbol,
-             EnumToString((ENUM_TIMEFRAMES)_Period),
-             IntegerToString(MagicNumber),
-             sessionName,
-             IntegerToString(sessionStartHour),
-             IntegerToString(sessionEndHour),
-             IntegerToString(closedExitDeals),
-             IntegerToString(wins),
-             IntegerToString(losses),
-             DoubleToString(closedExitNet, 2),
-             DoubleToString(sessionDealNet, 2),
-             IntegerToString(openPositions),
-             DoubleToString(openLots, 2),
-             DoubleToString(floatingProfit, 2),
-             DoubleToString(balance, 2),
-             DoubleToString(equity, 2),
-             DoubleToString(spreadPoints, 1),
-             DoubleToString(Kia64SessionMaxEquityDrawdown, 2),
-             DoubleToString(maxDDPercent, 2));
-   FileFlush(handle);
-   FileClose(handle);
-}
-
-
 int InvioOrdine(string simbolo,int cmd,double lotti, double prezzo, double stoploss, double takeprofit,string comment,int Magic,datetime espirazione,color colore)
 {
-   MqlTradeRequest Trade;
-   ZeroMemory(Trade);
-   MqlTradeResult Risultati;
+
+
+MqlTradeRequest Trade;
+    ZeroMemory(Trade);
+MqlTradeResult Risultati;
+    ZeroMemory(Risultati);
+
+
+Trade.action = TRADE_ACTION_DEAL;
+Trade.magic = Magic;
+Trade.symbol = simbolo;
+Trade.volume = lotti;
+Trade.price = prezzo;
+Trade.sl = stoploss;
+Trade.tp = takeprofit;
+Trade.deviation = 10;
+Trade.type =  cmd;
+Trade.type_filling = ORDER_FILLING_IOC;//ORDER_FILLING_IOC; //ORDER_FILLING_IOC
+Trade.comment = comment;
+
+bool forse = OrderSend(Trade,Risultati);
+
+
+
+if (Risultati.retcode == 10030 )
+{
+   Trade.type_filling = ORDER_FILLING_RETURN;
    ZeroMemory(Risultati);
 
-   Trade.action = TRADE_ACTION_DEAL;
-   Trade.magic = Magic;
-   Trade.symbol = simbolo;
-   Trade.volume = lotti;
-   Trade.price = prezzo;
-   Trade.sl = stoploss;
-   Trade.tp = takeprofit;
-   Trade.deviation = 10;
-   Trade.type = (ENUM_ORDER_TYPE)cmd;
-   Trade.comment = comment;
+   bool ritentoprimo = OrderSend(Trade,Risultati);
 
-   // Select only filling modes supported by this symbol/execution mode.
-   long fillingFlags = 0;
-   long executionMode = 0;
-   if(!SymbolInfoInteger(simbolo,SYMBOL_FILLING_MODE,fillingFlags) ||
-      !SymbolInfoInteger(simbolo,SYMBOL_TRADE_EXEMODE,executionMode))
-   {
-      Kia64TradeDiagnostic("Cannot read filling/execution mode for "+simbolo+
-                           "; last_error="+IntegerToString(GetLastError()));
-      return -1;
-   }
-
-   ENUM_ORDER_TYPE_FILLING fillingModes[3];
-   int fillingCount = 0;
-
-   // Request/Instant execution allows IOC and FOK regardless of symbol flags.
-   // Market/Exchange execution must respect the symbol's advertised filling flags.
-   if(executionMode == SYMBOL_TRADE_EXECUTION_REQUEST ||
-      executionMode == SYMBOL_TRADE_EXECUTION_INSTANT)
-   {
-      fillingModes[fillingCount++] = ORDER_FILLING_IOC;
-      fillingModes[fillingCount++] = ORDER_FILLING_FOK;
-      fillingModes[fillingCount++] = ORDER_FILLING_RETURN;
-   }
-   else
-   {
-      if((fillingFlags & SYMBOL_FILLING_IOC) == SYMBOL_FILLING_IOC)
-         fillingModes[fillingCount++] = ORDER_FILLING_IOC;
-      if((fillingFlags & SYMBOL_FILLING_FOK) == SYMBOL_FILLING_FOK)
-         fillingModes[fillingCount++] = ORDER_FILLING_FOK;
-      // RETURN is prohibited for Market Execution, but allowed for Exchange Execution.
-      if(executionMode == SYMBOL_TRADE_EXECUTION_EXCHANGE)
-         fillingModes[fillingCount++] = ORDER_FILLING_RETURN;
-   }
-
-   if(fillingCount == 0)
-   {
-      Kia64TradeDiagnostic("No supported filling mode found for "+simbolo+
-                           "; flags="+IntegerToString((int)fillingFlags)+
-                           "; execution="+IntegerToString((int)executionMode));
-      return -1;
-   }
-
-   Kia64TradeDiagnostic("Request: symbol="+simbolo+
-                        "; side="+string(cmd==ORDER_TYPE_BUY ? "BUY" : "SELL")+
-                        "; volume="+DoubleToString(lotti,2)+
-                        "; filling_flags="+IntegerToString((int)fillingFlags)+
-                        "; execution="+IntegerToString((int)executionMode));
-
-   for(int attempt=0; attempt<fillingCount; attempt++)
-   {
-      Trade.type_filling = fillingModes[attempt];
-      ZeroMemory(Risultati);
-      ResetLastError();
-
-      bool sent = OrderSend(Trade,Risultati);
-
-      Kia64TradeDiagnostic("Attempt "+IntegerToString(attempt+1)+
-                           "; filling="+IntegerToString((int)Trade.type_filling)+
-                           "; OrderSend="+string(sent ? "true" : "false")+
-                           "; retcode="+IntegerToString((int)Risultati.retcode)+
-                           "; comment="+Risultati.comment+
-                           "; last_error="+IntegerToString(GetLastError())+
-                           "; order="+IntegerToString((int)Risultati.order)+
-                           "; deal="+IntegerToString((int)Risultati.deal));
-
-      // Retry with another supported mode only for unsupported filling mode.
-      if(Risultati.retcode == 10030)
-         continue;
-
-      break;
-   }
-
-   if(Risultati.retcode != TRADE_RETCODE_DONE &&
-      Risultati.retcode != TRADE_RETCODE_DONE_PARTIAL &&
-      Risultati.retcode != TRADE_RETCODE_PLACED)
-   {
-      Kia64TradeDiagnostic("Trade request failed; final retcode="+
-                           IntegerToString((int)Risultati.retcode)+
-                           "; comment="+Risultati.comment);
-      return -1;
-   }
-
-   int ticket = (int)Risultati.deal;
-   Sleep(800);
-   return ticket;
+      if (Risultati.retcode == 10030 )
+      {
+      Trade.type_filling = ORDER_FILLING_FOK;
+      ZeroMemory(Risultati);      
+      bool ritentosecondo = OrderSend(Trade,Risultati); 
+      }
 }
+
+
+
+int ticket = (int) Risultati.deal;
+
+Sleep(800);
+
+return ticket;
+}
+
+
+
+
 
 
 
@@ -3064,7 +2186,7 @@ double MinimalDistance = 0;
 if ( MinDistanceOnAtr )
 MinimalDistance = AtrMultiplier*iatr(_Symbol,DistanceAtrTimeframe,DistanceAtrPeriod,1);
 else
-MinimalDistance = GridStepPoints*_Point;
+MinimalDistance =  MinDistanzaPiramide*_Point;
 
    for(int i=1;i<NumOrdini;i++)
      {
@@ -3097,7 +2219,7 @@ if (cmd == OP_BUY)
 {
 sendlot = GestioneOrdini(LottoDaTradare,OP_BUY);// NormalizeDouble( LottoDaTradare+ (LottoDaTradare *OrdiniAperti(MagicNumber,OP_BUY)*CoefficientePyramide),2);
 //Print(Lots," *",OrdiniAperti(MagicNumber,OP_BUY),"*",CoefficientePyramide);
-if (CheckVolumeValue(sendlot) && EnableGrid && KiaXAMSpreadAllowed() && ( !GridOrdersComplyMaxSpreadConditions ||  MaxSpread*_Point >= Ask_-Bid_ ) && ( !GridOrdersComplyIndicatorsConditions || extraindicatorsbuy()) && ( !GridOrdersComplyHoursConditions || Hour_trade_allowed(coefstart,coefstop)) && ( !GridOrdersComplyWeekDaysConditions || DayCheck(DayOfWeek())) )
+if (CheckVolumeValue(sendlot) && EnableGrid && ( !GridOrdersComplyMaxSpreadConditions ||  MaxSpread*_Point >= Ask_-Bid_ ) && ( !GridOrdersComplyIndicatorsConditions || extraindicatorsbuy()) && ( !GridOrdersComplyHoursConditions || Hour_trade_allowed(coefstart,coefstop)) && ( !GridOrdersComplyWeekDaysConditions || DayCheck(DayOfWeek())) )
 {
 Ordine(OP_BUY,sendlot,Ask_,0,0,MagicNumber,0); 
 }
@@ -3106,7 +2228,7 @@ if (cmd == OP_SELL)
 {
 sendlot = GestioneOrdini(LottoDaTradare,OP_SELL);//NormalizeDouble( LottoDaTradare+ (LottoDaTradare *OrdiniAperti(MagicNumber,OP_SELL)*CoefficientePyramide),2);
 //Print(Lots ,"*",OrdiniAperti(MagicNumber,OP_SELL),"*",CoefficientePyramide);
-if (CheckVolumeValue(sendlot) && EnableGrid && KiaXAMSpreadAllowed() && ( !GridOrdersComplyMaxSpreadConditions ||  MaxSpread*_Point >= Ask_-Bid_ ) && ( !GridOrdersComplyIndicatorsConditions || extraindicatorssell()) && ( !GridOrdersComplyHoursConditions || Hour_trade_allowed(coefstart,coefstop)) && ( !GridOrdersComplyWeekDaysConditions || DayCheck(DayOfWeek()))  )
+if (CheckVolumeValue(sendlot) && EnableGrid && ( !GridOrdersComplyMaxSpreadConditions ||  MaxSpread*_Point >= Ask_-Bid_ ) && ( !GridOrdersComplyIndicatorsConditions || extraindicatorssell()) && ( !GridOrdersComplyHoursConditions || Hour_trade_allowed(coefstart,coefstop)) && ( !GridOrdersComplyWeekDaysConditions || DayCheck(DayOfWeek()))  )
 Ordine(OP_SELL,sendlot,Bid_,0,0,MagicNumber,0); 
 }
 }
@@ -3509,123 +2631,57 @@ bool HLineMove(const long   chart_ID=0,   // chart's ID
 
 
 
-void NQCloseAllAccountBulk()
-{
-   // Account-wide bulk operation: dispatch all close/delete requests asynchronously.
-   // This uses its own CTrade instance and does not use the EA trading object's settings.
-   ulong positionTickets[];
-   string positionSymbols[];
-   ulong pendingOrderTickets[];
-   string pendingOrderSymbols[];
-
-   int positionCount=PositionsTotal();
-   ArrayResize(positionTickets,positionCount);
-   ArrayResize(positionSymbols,positionCount);
-   int positionsCaptured=0;
-
-   for(int i=0;i<positionCount;i++)
-   {
-      ulong ticket=PositionGetTicket(i);
-      if(ticket==0) continue;
-
-      positionTickets[positionsCaptured]=ticket;
-      positionSymbols[positionsCaptured]=PositionGetString(POSITION_SYMBOL);
-      positionsCaptured++;
-   }
-   ArrayResize(positionTickets,positionsCaptured);
-   ArrayResize(positionSymbols,positionsCaptured);
-
-   int orderCount=OrdersTotal();
-   ArrayResize(pendingOrderTickets,orderCount);
-   ArrayResize(pendingOrderSymbols,orderCount);
-   int ordersCaptured=0;
-
-   for(int i=0;i<orderCount;i++)
-   {
-      ulong ticket=OrderGetTicket(i);
-      if(ticket==0) continue;
-
-      pendingOrderTickets[ordersCaptured]=ticket;
-      pendingOrderSymbols[ordersCaptured]=OrderGetString(ORDER_SYMBOL);
-      ordersCaptured++;
-   }
-   ArrayResize(pendingOrderTickets,ordersCaptured);
-   ArrayResize(pendingOrderSymbols,ordersCaptured);
-
-   CTrade closeAllTrade;
-   closeAllTrade.SetAsyncMode(true);
-
-   int closeRequestsSent=0;
-   int deleteRequestsSent=0;
-   int requestFailures=0;
-
-   // Dispatch position-close requests without waiting for each server response.
-   for(int i=0;i<positionsCaptured;i++)
-   {
-      closeAllTrade.SetTypeFillingBySymbol(positionSymbols[i]);
-      ResetLastError();
-      bool sent=closeAllTrade.PositionClose(positionTickets[i]);
-      uint retcode=closeAllTrade.ResultRetcode();
-
-      if(sent && retcode==TRADE_RETCODE_PLACED)
-         closeRequestsSent++;
-      else
-      {
-         requestFailures++;
-         Print("NQ REX BULK CLOSE: position request failed. Ticket=",
-               positionTickets[i]," Symbol=",positionSymbols[i],
-               " Retcode=",retcode," ",
-               closeAllTrade.ResultRetcodeDescription(),
-               " LastError=",GetLastError());
-      }
-   }
-
-   // Dispatch deletion requests for every pending order on the account.
-   for(int i=0;i<ordersCaptured;i++)
-   {
-      ResetLastError();
-      bool sent=closeAllTrade.OrderDelete(pendingOrderTickets[i]);
-      uint retcode=closeAllTrade.ResultRetcode();
-
-      if(sent && retcode==TRADE_RETCODE_PLACED)
-         deleteRequestsSent++;
-      else
-      {
-         requestFailures++;
-         Print("NQ REX BULK CLOSE: pending-order delete request failed. Ticket=",
-               pendingOrderTickets[i]," Symbol=",pendingOrderSymbols[i],
-               " Retcode=",retcode," ",
-               closeAllTrade.ResultRetcodeDescription(),
-               " LastError=",GetLastError());
-      }
-   }
-
-   Print("NQ REX BULK CLOSE: requests dispatched. Positions=",
-         closeRequestsSent," PendingOrders=",deleteRequestsSent,
-         " DispatchFailures=",requestFailures,
-         ". Final execution is subject to broker-server confirmation.");
-}
-
 void CommentoInit()
 {
-   SiamoInTestOscuro = (!IsVisualMode() && IsTesting());
 
+
+   SiamoInTestOscuro = (!IsVisualMode() && IsTesting());
+   
    HLineCreate(0,"TargetLineBuy",0,EMPTY_VALUE,clrGreenYellow,0,1,false,false,false);
    HLineCreate(0,"TargetLineSell",0,EMPTY_VALUE,clrGreenYellow,0,1,false,false,false);
    HLineCreate(0,"StopLineBuy",0,EMPTY_VALUE,clrRed,0,1,false,false,false);
-
    HLineCreate(0,"StopLineSell",0,EMPTY_VALUE,clrRed,0,1,false,false,false);
-   if(EnableAverageTrailingStop)
+   
+   if ( EnableAverageTrailingStop )
    {
-      HLineCreate(0,"AverageTrailingBuy",0,EMPTY_VALUE,clrYellow,0,1,false,false,false);
-      HLineCreate(0,"AverageTrailingSell",0,EMPTY_VALUE,clrYellow,0,1,false,false,false);
+   HLineCreate(0,"AverageTrailingBuy",0,EMPTY_VALUE,clrYellow,0,1,false,false,false);
+   HLineCreate(0,"AverageTrailingSell",0,EMPTY_VALUE,clrYellow,0,1,false,false,false);
+   }
+   
+   
+   
+   
+   if ( ShowButton )
+   {
+   ButtonCreate(0,"ButtonCloseAll",0,60,30,90,25,CORNER_LEFT_LOWER,"Close All","Arial",12,clrBlack,clrWhite);
+   ButtonCreate(0,"ButtonCloseBuy",0,10,65,90,25,CORNER_LEFT_LOWER,"Close Buy","Arial",12,clrWhite,clrBlue);
+   ButtonCreate(0,"ButtonCloseSell",0,110,65,90,25,CORNER_LEFT_LOWER,"Close Sell","Arial",12,clrWhite,clrRed);
+   }
+   
+   
+   if ( ShowPanel && !SiamoInTestOscuro )
+   {
+   RectLabelCreate(0,"RectLabelKevin",0,20,20,280,400,clrBlack,2,CORNER_LEFT_UPPER);
+   LabelCreate(0,"Kevin1",0,30,35,CORNER_LEFT_UPPER,WindowExpertName(),"Arial Black",12,clrWhite,0,ANCHOR_LEFT);
+   
+   LabelCreate(0,"Kevin2",0,30,65,CORNER_LEFT_UPPER,"Account Balance: ","Arial",12,clrWhite,0,ANCHOR_LEFT);
+   LabelCreate(0,"Kevin3",0,30,90,CORNER_LEFT_UPPER,"Account Equity: ","Arial",12,clrWhite,0,ANCHOR_LEFT);
+   LabelCreate(0,"Kevin4",0,30,115,CORNER_LEFT_UPPER,"Account Profit/Loss: ","Arial",12,clrWhite,0,ANCHOR_LEFT);
+   
+   string Simbolo = StringSubstr(_Symbol,1,5); StringToLower(Simbolo); Simbolo = StringSubstr(_Symbol,0,1)+Simbolo;
+   LabelCreate(0,"Kevin5",0,30,140,CORNER_LEFT_UPPER,Simbolo+" Profit/Loss: ","Arial",12,clrWhite,0,ANCHOR_LEFT);
+   LabelCreate(0,"Kevin6",0,30,165,CORNER_LEFT_UPPER,"MagicN Profit/Loss: ","Arial",12,clrWhite,0,ANCHOR_LEFT);
+   LabelCreate(0,"Kevin7",0,30,190,CORNER_LEFT_UPPER,"Chart Profit/Loss: ","Arial",12,clrWhite,0,ANCHOR_LEFT);
+   
+   LabelCreate(0,"Kevin8",0,30,215,CORNER_LEFT_UPPER,"Drawdown Percentage: ","Arial",12,clrWhite,0,ANCHOR_LEFT);
+   LabelCreate(0,"Kevin9",0,30,240,CORNER_LEFT_UPPER,"Spread: ","Arial",12,clrWhite,0,ANCHOR_LEFT);
+   LabelCreate(0,"Kevin10",0,30,265,CORNER_LEFT_UPPER,"Start Lot Size: ","Arial",12,clrWhite,0,ANCHOR_LEFT);
+   
    }
 
-   if(ShowPanel && !SiamoInTestOscuro)
-   {
-      NQCreatePanel();
-      NQUpdatePanel();
-   }
+
+
+
 }
 
 
@@ -3633,8 +2689,33 @@ void CommentoInit()
 
 void Commento()
 {
-   if(!SiamoInTestOscuro && ShowPanel)
-      NQUpdatePanel();
+       if(!SiamoInTestOscuro && ShowPanel)
+       {
+       
+              
+       double ProfitSimbol = 0;
+       double ProfitMagic = 0;
+       double ProfitChart = 0;
+       
+       CalcolaDati(ProfitSimbol,ProfitMagic, ProfitChart);
+       
+      LabelTextChange(0,"Kevin2","Account Balance: "+DoubleToString(AccountBalance(),2));
+      LabelTextChange(0,"Kevin3","Account Equity: "+DoubleToString(AccountEquity(),2));
+      LabelTextChange(0,"Kevin4","Account Profit/Loss: "+DoubleToString(AccountEquity()-AccountBalance(),2));
+      
+      string Simbolo = StringSubstr(_Symbol,1,5); StringToLower(Simbolo); Simbolo = StringSubstr(_Symbol,0,1)+Simbolo;
+      LabelTextChange(0,"Kevin5",Simbolo+" Profit/Loss: "+DoubleToString(ProfitSimbol,2));
+      LabelTextChange(0,"Kevin6","MagicN Profit/Loss: "+DoubleToString(ProfitMagic,2));
+      LabelTextChange(0,"Kevin7","Chart Profit/Loss: "+DoubleToString(ProfitChart,2));
+      
+      if ( AccountEquity() != 0 && AccountBalance() != 0 )
+      LabelTextChange(0,"Kevin8","Drawdown Percentage: "+DoubleToString(100-(AccountEquity()/AccountBalance())*100,2));
+      LabelTextChange(0,"Kevin9","Spread: "+DoubleToString(SymbolInfoInteger(_Symbol,SYMBOL_SPREAD),0));
+      LabelTextChange(0,"Kevin10","Start Lot Size: "+DoubleToString(LottoDaTradare,2));
+      
+      
+      
+       }
 }
 
 
@@ -4385,14 +3466,14 @@ return PositionGetDouble(POSITION_COMMISSION);
 int Hour()
 {
 MqlDateTime StrutturaTemporale;
-TimeLocal(StrutturaTemporale);
+TimeCurrent(StrutturaTemporale);
 return (StrutturaTemporale.hour);
 }
 
 int Minute()
 {
 MqlDateTime StrutturaTemporale;
-TimeLocal(StrutturaTemporale);
+TimeCurrent(StrutturaTemporale);
 return (StrutturaTemporale.min);
 }
 
@@ -4400,7 +3481,7 @@ return (StrutturaTemporale.min);
 int DayOfWeek()
 {
 MqlDateTime StrutturaTemporale;
-TimeLocal(StrutturaTemporale);
+TimeCurrent(StrutturaTemporale);
 return (StrutturaTemporale.day_of_week);
 }
 
@@ -4595,1034 +3676,4 @@ bool CheckExpiration()
 
 
 
-
-
-
-//+------------------------------------------------------------------+
-//| NQ REX native MT5 dashboard                                      |
-//+------------------------------------------------------------------+
-color NQ_PURPLE = C'168,85,247';
-color NQ_BLUE   = C'96,165,250';
-color NQ_BG     = C'13,10,20';
-color NQ_CARD   = C'24,19,37';
-color NQ_BORDER = C'45,35,66';
-color NQ_TEXT   = C'232,228,244';
-color NQ_MUTED  = C'141,132,166';
-color NQ_GREEN  = C'52,211,153';
-color NQ_RED    = C'248,113,113';
-color NQ_ORANGE = C'251,191,36';
-color NQ_TRACK  = C'56,44,80';
-color NQ_FAINT  = C'92,84,112';
-
-#define NQ_PANEL_X 10
-#define NQ_PANEL_Y 10
-#define NQ_PANEL_W 320
-#define NQ_PANEL_H 424
-#define NQ_PAD 12
-#define NQ_ROW_H 15
-#define NQ_SECTION_GAP 8
-
-void NQDeletePanelObjects()
-{
-   for(int i=ObjectsTotal(0,0,-1)-1; i>=0; i--)
-   {
-      string name=ObjectName(0,i,0,-1);
-      if(StringFind(name,"NQ_")==0)
-         ObjectDelete(0,name);
-   }
-}
-
-bool NQCreateRect(string name,int x,int y,int w,int h,color bg,color border)
-{
-   if(ObjectFind(0,name)>=0) ObjectDelete(0,name);
-   if(!ObjectCreate(0,name,OBJ_RECTANGLE_LABEL,0,0,0)) return false;
-   ObjectSetInteger(0,name,OBJPROP_CORNER,CORNER_LEFT_UPPER);
-   ObjectSetInteger(0,name,OBJPROP_XDISTANCE,x);
-   ObjectSetInteger(0,name,OBJPROP_YDISTANCE,y);
-   ObjectSetInteger(0,name,OBJPROP_XSIZE,w);
-   ObjectSetInteger(0,name,OBJPROP_YSIZE,h);
-   ObjectSetInteger(0,name,OBJPROP_BGCOLOR,bg);
-   ObjectSetInteger(0,name,OBJPROP_BORDER_TYPE,BORDER_FLAT);
-   ObjectSetInteger(0,name,OBJPROP_COLOR,border);
-   ObjectSetInteger(0,name,OBJPROP_WIDTH,1);
-   ObjectSetInteger(0,name,OBJPROP_BACK,false);
-   ObjectSetInteger(0,name,OBJPROP_SELECTABLE,false);
-   ObjectSetInteger(0,name,OBJPROP_HIDDEN,true);
-   ObjectSetInteger(0,name,OBJPROP_ZORDER,1);
-   return true;
-}
-
-bool NQDrawRoundRect(string name,int x,int y,int w,int h,color bg,color border)
-{
-   if(!NQCreateRect(name,x,y,w,h,bg,border)) return false;
-   NQCreateRect(name+"_CornerTL",x,y,2,2,bg,bg);
-   NQCreateRect(name+"_CornerTR",x+w-2,y,2,2,bg,bg);
-   NQCreateRect(name+"_CornerBL",x,y+h-2,2,2,bg,bg);
-   NQCreateRect(name+"_CornerBR",x+w-2,y+h-2,2,2,bg,bg);
-   return true;
-}
-
-bool NQCreateLabel(string name,int x,int y,string value,int size,color clr,bool bold=false)
-{
-   if(ObjectFind(0,name)>=0) ObjectDelete(0,name);
-   if(!ObjectCreate(0,name,OBJ_LABEL,0,0,0)) return false;
-   ObjectSetInteger(0,name,OBJPROP_CORNER,CORNER_LEFT_UPPER);
-   ObjectSetInteger(0,name,OBJPROP_ANCHOR,ANCHOR_LEFT_UPPER);
-   ObjectSetInteger(0,name,OBJPROP_XDISTANCE,x);
-   ObjectSetInteger(0,name,OBJPROP_YDISTANCE,y);
-   ObjectSetString(0,name,OBJPROP_TEXT,value);
-   bool numericValueLabel =
-      (StringFind(name,"NQ_Value")==0 ||
-       StringFind(name,"NQ_PerfValue")==0 ||
-       StringFind(name,"NQ_RiskMoneyValue")==0 ||
-       StringFind(name,"NQ_RiskPercentValue")==0 ||
-       StringFind(name,"NQ_AccountTradesValue")==0 ||
-       StringFind(name,"NQ_AccountNetValue")==0 ||
-       StringFind(name,"NQ_AccountWinRateValue")==0 ||
-       StringFind(name,"NQ_AccountFactorValue")==0 ||
-       StringFind(name,"NQ_AccountWinsValue")==0 ||
-       StringFind(name,"NQ_AccountLossesValue")==0 ||
-       StringFind(name,"NQ_ProfitBarValue")==0);
-   string labelFont=(numericValueLabel && bold) ? "Consolas" : "Tahoma";
-   ObjectSetString(0,name,OBJPROP_FONT,labelFont);
-   ObjectSetInteger(0,name,OBJPROP_FONTSIZE,size);
-   ObjectSetInteger(0,name,OBJPROP_COLOR,clr);
-   ObjectSetInteger(0,name,OBJPROP_SELECTABLE,false);
-   ObjectSetInteger(0,name,OBJPROP_HIDDEN,true);
-   ObjectSetInteger(0,name,OBJPROP_BACK,false);
-   return true;
-}
-
-bool NQCreateRightLabel(string name,int x,int y,string value,int size,color clr,bool bold=false)
-{
-   if(!NQCreateLabel(name,x,y,value,size,clr,bold)) return false;
-   ObjectSetInteger(0,name,OBJPROP_ANCHOR,ANCHOR_RIGHT_UPPER);
-   return true;
-}
-
-bool NQCreateCenterLabel(string name,int centerX,int centerY,string value,int size,color clr,bool bold=false)
-{
-   if(!NQCreateLabel(name,centerX,centerY,value,size,clr,bold)) return false;
-   ObjectSetInteger(0,name,OBJPROP_ANCHOR,ANCHOR_CENTER);
-   return true;
-}
-
-bool NQCreateCenterTopLabel(string name,int centerX,int topY,string value,int size,color clr,bool bold=false)
-{
-   if(!NQCreateLabel(name,centerX,topY,value,size,clr,bold)) return false;
-   ObjectSetInteger(0,name,OBJPROP_ANCHOR,ANCHOR_UPPER);
-   return true;
-}
-
-// Measure the actual string using the same font family and pixel size as OBJ_LABEL.
-// This is used only by the top account-statistic cards to prevent text clipping.
-void NQFitLabelToBox(string name,int preferredSize,int minimumSize,
-                     int maximumWidth,int maximumHeight)
-{
-   if(ObjectFind(0,name)<0) return;
-
-   string value=ObjectGetString(0,name,OBJPROP_TEXT);
-   string font=ObjectGetString(0,name,OBJPROP_FONT);
-   if(StringLen(value)==0 || font=="") return;
-
-   const int minimumReadableFont=8;
-   minimumSize=MathMax(minimumReadableFont,minimumSize);
-   int currentSize=(int)ObjectGetInteger(0,name,OBJPROP_FONTSIZE);
-   int selectedSize=MathMax(minimumSize,MathMax(preferredSize,currentSize));
-   for(int candidate=selectedSize;candidate>=minimumSize;candidate--)
-   {
-      if(!TextSetFont(font,candidate,FW_BOLD)) continue;
-
-      uint measuredWidth=0,measuredHeight=0;
-      if(!TextGetSize(value,measuredWidth,measuredHeight)) break;
-
-      if((int)measuredWidth<=maximumWidth &&
-         (int)measuredHeight<=maximumHeight)
-      {
-         selectedSize=candidate;
-         break;
-      }
-      selectedSize=candidate-1;
-   }
-
-   selectedSize=MathMax(minimumSize,selectedSize);
-   ObjectSetInteger(0,name,OBJPROP_FONTSIZE,selectedSize);
-}
-
-bool NQCreateButton(string name,int x,int y,int w,int h,string caption,
-                     color textColor,color backColor,color borderColor,int size)
-{
-   if(ObjectFind(0,name)>=0) ObjectDelete(0,name);
-   if(ObjectFind(0,name+"_Caption")>=0)
-      ObjectDelete(0,name+"_Caption");
-
-   // One native button remains the full-width clickable surface.
-   if(!ObjectCreate(0,name,OBJ_BUTTON,0,0,0))
-      return false;
-
-   ObjectSetInteger(0,name,OBJPROP_CORNER,CORNER_LEFT_UPPER);
-   ObjectSetInteger(0,name,OBJPROP_XDISTANCE,x);
-   ObjectSetInteger(0,name,OBJPROP_YDISTANCE,y);
-   ObjectSetInteger(0,name,OBJPROP_XSIZE,w);
-   ObjectSetInteger(0,name,OBJPROP_YSIZE,h);
-   ObjectSetString(0,name,OBJPROP_TEXT,caption);
-   ObjectSetString(0,name,OBJPROP_FONT,"Tahoma");
-   ObjectSetInteger(0,name,OBJPROP_FONTSIZE,size);
-   ObjectSetInteger(0,name,OBJPROP_COLOR,textColor);
-   ObjectSetInteger(0,name,OBJPROP_BGCOLOR,backColor);
-   ObjectSetInteger(0,name,OBJPROP_BORDER_COLOR,borderColor);
-   ObjectSetInteger(0,name,OBJPROP_STATE,false);
-   ObjectSetInteger(0,name,OBJPROP_BACK,false);
-   ObjectSetInteger(0,name,OBJPROP_SELECTABLE,true);
-   ObjectSetInteger(0,name,OBJPROP_HIDDEN,true);
-   // Keep every native control above decorative panel objects so its entire
-   // rectangle receives clicks, not only the unobstructed edge.
-   ObjectSetInteger(0,name,OBJPROP_ZORDER,1000);
-   return true;
-}
-
-// Responsive dashboard scaling. Base layout: 320 x 424.
-double NQPanelScaleX=1.0;
-double NQPanelScaleY=1.0;
-double NQPanelEffectiveScale=1.0;
-int NQProgressBarWidth=0;
-
-int NQScaleX(int value)
-{
-   // Panel width already includes NQPanelZoom; do not apply zoom twice.
-   return (int)MathRound((double)value*NQPanelScaleX);
-}
-
-int NQScaleY(int value)
-{
-   // Both axes share the same zoom/DPI factor so the compact layout stays proportional.
-   return (int)MathRound((double)value*NQPanelScaleY);
-}
-
-int NQScaleFont(int value)
-{
-   // Geometry and typography share NQPanelEffectiveScale so text cannot drift
-   // away from its box when the panel is fitted to a small chart.
-   const int minimumReadableFont=8;
-   int readableBase=MathMax(minimumReadableFont,value);
-   return (int)MathMax(minimumReadableFont,MathRound((double)readableBase*NQPanelEffectiveScale));
-}
-
-// Explicit font roles keep the visual hierarchy stable at every DPI/zoom level:
-// words stay smaller than numbers, and boxed card values remain the largest.
-int NQFontLabel()        { return NQScaleFont(6); }
-int NQFontValue()        { return MathMax(NQFontLabel()+2,NQScaleFont(8)); }
-int NQFontCardValue()    { return MathMax(NQFontLabel()+4,NQScaleFont(10)); }
-int NQFontSectionTitle() { return MathMax(NQFontLabel()+1,NQScaleFont(9)); }
-
-double NQCalculateAutoScale()
-{
-   // MT5 exposes the terminal display DPI. Convert the 96-DPI design baseline
-   // to physical pixels once, then fit that DPI-scaled panel into the chart.
-   int dpi=(int)TerminalInfoInteger(TERMINAL_SCREEN_DPI);
-   if(dpi<=0) dpi=96;
-
-   NQPanelDpiScale=(double)dpi/96.0;
-   NQPanelDpiScale=MathMax(0.75,MathMin(2.0,NQPanelDpiScale));
-
-   long chartWidth=0,chartHeight=0;
-   if(!ChartGetInteger(0,CHART_WIDTH_IN_PIXELS,0,chartWidth) || chartWidth<=0)
-      chartWidth=440;
-   if(!ChartGetInteger(0,CHART_HEIGHT_IN_PIXELS,0,chartHeight) || chartHeight<=0)
-      chartHeight=840;
-
-   // Keep fit independent of the current zoom so zooming out is never cancelled.
-   const double referenceZoom=1.10;
-   double referenceWidth=320.0*referenceZoom*NQPanelDpiScale;
-   double referenceHeight=424.0*referenceZoom*NQPanelDpiScale;
-   double widthFit=(double)MathMax(1,(int)chartWidth-20)/referenceWidth;
-   double heightFit=(double)MathMax(1,(int)chartHeight-20)/referenceHeight;
-   double scale=MathMin(1.0,MathMin(widthFit,heightFit));
-   scale=MathMax(0.35,scale);
-
-   NQPanelLastDPI=dpi;
-   NQPanelLastChartWidth=(int)chartWidth;
-   NQPanelLastChartHeight=(int)chartHeight;
-   return scale;
-}
-
-void NQRefreshAutoLayout()
-{
-   if(!ShowPanel || SiamoInTestOscuro) return;
-
-   int dpi=(int)TerminalInfoInteger(TERMINAL_SCREEN_DPI);
-   long chartWidth=0,chartHeight=0;
-   ChartGetInteger(0,CHART_WIDTH_IN_PIXELS,0,chartWidth);
-   ChartGetInteger(0,CHART_HEIGHT_IN_PIXELS,0,chartHeight);
-   if(dpi<=0) dpi=96;
-
-   bool environmentChanged=(dpi!=NQPanelLastDPI ||
-      (int)chartWidth!=NQPanelLastChartWidth ||
-      (int)chartHeight!=NQPanelLastChartHeight);
-   if(!environmentChanged) return;
-
-   double previousDpiScale=NQPanelDpiScale;
-   double nextScale=NQCalculateAutoScale();
-   if(ObjectFind(0,"NQ_Main")<0 ||
-      MathAbs(nextScale-NQPanelAutoScale)>0.005 ||
-      MathAbs(NQPanelDpiScale-previousDpiScale)>0.005)
-   {
-      NQPanelAutoScale=nextScale;
-      NQPanelForceRefresh=true;
-      NQCreatePanel();
-      NQUpdatePanel();
-      ChartRedraw(0);
-   }
-}
-
-// Match Kia64v4's native Unicode pause indicator instead of drawing two rectangles.
-void NQUpdatePauseStatusGlyph(bool visible,int rightEdge,int textWidth,
-                              int y,color glyphColor)
-{
-   ObjectDelete(0,"NQ_StatusPauseGlyph_Bar1");
-   ObjectDelete(0,"NQ_StatusPauseGlyph_Bar2");
-
-   if(!visible)
-   {
-      ObjectDelete(0,"NQ_StatusPauseGlyph");
-      return;
-   }
-
-   int textGap=MathMax(3,NQScaleX(3));
-
-   // Measure the exact PAUSED caption with the same font and size used by NQ_Active.
-   // A fixed character-width estimate can place the glyph over the word on some DPI settings.
-   int measuredTextWidth=textWidth;
-   int statusFontSize=NQScaleFont(8);
-   if(TextSetFont("Tahoma",statusFontSize,0))
-   {
-      uint actualTextWidth=0,actualTextHeight=0;
-      if(TextGetSize("PAUSED",actualTextWidth,actualTextHeight) && actualTextWidth>0)
-         measuredTextWidth=(int)actualTextWidth;
-   }
-
-   // Measure the pause glyph in its own font instead of assuming a fixed width.
-   int glyphFontSize=NQScaleFont(9);
-   int glyphWidth=MathMax(6,NQScaleX(8));
-   if(TextSetFont("Segoe UI Symbol",glyphFontSize,0))
-   {
-      uint actualGlyphWidth=0,actualGlyphHeight=0;
-      if(TextGetSize("Ⅱ",actualGlyphWidth,actualGlyphHeight) && actualGlyphWidth>0)
-         glyphWidth=(int)actualGlyphWidth;
-   }
-
-   int glyphLeft=rightEdge-measuredTextWidth-textGap-glyphWidth;
-   if(ObjectFind(0,"NQ_StatusPauseGlyph")<0)
-      NQCreateLabel("NQ_StatusPauseGlyph",glyphLeft,y,"Ⅱ",
-                    NQScaleFont(9),glyphColor,true);
-   else
-   {
-      ObjectSetInteger(0,"NQ_StatusPauseGlyph",OBJPROP_XDISTANCE,glyphLeft);
-      ObjectSetInteger(0,"NQ_StatusPauseGlyph",OBJPROP_YDISTANCE,y);
-      ObjectSetString(0,"NQ_StatusPauseGlyph",OBJPROP_TEXT,"Ⅱ");
-      ObjectSetInteger(0,"NQ_StatusPauseGlyph",OBJPROP_COLOR,glyphColor);
-      ObjectSetInteger(0,"NQ_StatusPauseGlyph",OBJPROP_FONTSIZE,NQScaleFont(9));
-   }
-   ObjectSetString(0,"NQ_StatusPauseGlyph",OBJPROP_FONT,"Segoe UI Symbol");
-   ObjectSetInteger(0,"NQ_StatusPauseGlyph",OBJPROP_ANCHOR,ANCHOR_LEFT_UPPER);
-}
-
-// Aggregate all closed account positions from the available MT5 deal history.
-// Partial closes are grouped by DEAL_POSITION_ID and counted as one trade.
-struct NQAccountPositionStat
-{
-   ulong positionId;
-   double netResult;
-   bool isClosed;
-};
-
-void NQGetAccountHistoryStats(int &trades,double &netPL,double &winRate,
-                              double &profitFactor,int &wins,int &losses)
-{
-   trades=0;
-   netPL=0.0;
-   winRate=0.0;
-   profitFactor=0.0;
-   wins=0;
-   losses=0;
-
-   if(!HistorySelect(0,TimeCurrent()))
-      return;
-
-   static int cachedHistoryDeals=-1;
-   static int cachedTrades=0, cachedWins=0, cachedLosses=0;
-   static double cachedNetPL=0.0, cachedWinRate=0.0, cachedProfitFactor=0.0;
-   int totalDeals=HistoryDealsTotal();
-   if(totalDeals==cachedHistoryDeals)
-   {
-      trades=cachedTrades;
-      netPL=cachedNetPL;
-      winRate=cachedWinRate;
-      profitFactor=cachedProfitFactor;
-      wins=cachedWins;
-      losses=cachedLosses;
-      return;
-   }
-
-   NQAccountPositionStat positions[];
-   int positionCount=0;
-
-   for(int d=0;d<HistoryDealsTotal();d++)
-   {
-      ulong deal=HistoryDealGetTicket(d);
-      if(deal==0) continue;
-
-      long dealType=HistoryDealGetInteger(deal,DEAL_TYPE);
-      if(dealType!=DEAL_TYPE_BUY && dealType!=DEAL_TYPE_SELL)
-         continue;
-
-      ulong positionId=(ulong)HistoryDealGetInteger(deal,DEAL_POSITION_ID);
-      if(positionId==0) continue;
-
-      int index=-1;
-      for(int p=0;p<positionCount;p++)
-      {
-         if(positions[p].positionId==positionId)
-         {
-            index=p;
-            break;
-         }
-      }
-
-      if(index<0)
-      {
-         index=positionCount;
-         positionCount++;
-         ArrayResize(positions,positionCount);
-         positions[index].positionId=positionId;
-         positions[index].netResult=0.0;
-         positions[index].isClosed=false;
-      }
-
-      positions[index].netResult+=HistoryDealGetDouble(deal,DEAL_PROFIT)
-                                 +HistoryDealGetDouble(deal,DEAL_SWAP)
-                                 +HistoryDealGetDouble(deal,DEAL_COMMISSION)
-                                 +HistoryDealGetDouble(deal,DEAL_FEE);
-
-      long entry=HistoryDealGetInteger(deal,DEAL_ENTRY);
-      if(entry==DEAL_ENTRY_OUT || entry==DEAL_ENTRY_OUT_BY || entry==DEAL_ENTRY_INOUT)
-         positions[index].isClosed=true;
-   }
-
-   // A partial close is not a completed trade while the position remains open.
-   for(int p=0;p<positionCount;p++)
-   {
-      for(int pos=0;pos<PositionsTotal();pos++)
-      {
-         ulong ticket=PositionGetTicket(pos);
-         if(ticket==0) continue;
-         if((ulong)PositionGetInteger(POSITION_IDENTIFIER)==positions[p].positionId)
-         {
-            positions[p].isClosed=false;
-            break;
-         }
-      }
-   }
-
-   double grossProfit=0.0;
-   double grossLoss=0.0;
-
-   for(int p=0;p<positionCount;p++)
-   {
-      if(!positions[p].isClosed) continue;
-
-      double result=positions[p].netResult;
-      trades++;
-      netPL+=result;
-
-      if(result>0.0)
-      {
-         wins++;
-         grossProfit+=result;
-      }
-      else if(result<0.0)
-      {
-         losses++;
-         grossLoss+=MathAbs(result);
-      }
-   }
-
-   if(trades>0)
-      winRate=100.0*(double)wins/(double)trades;
-
-   if(grossLoss>0.0)
-      profitFactor=grossProfit/grossLoss;
-   else if(grossProfit>0.0)
-      profitFactor=-1.0; // Displayed as infinity when there are no losing trades.
-
-   cachedHistoryDeals=totalDeals;
-   cachedTrades=trades;
-   cachedNetPL=netPL;
-   cachedWinRate=winRate;
-   cachedProfitFactor=profitFactor;
-   cachedWins=wins;
-   cachedLosses=losses;
-}
-
-void NQGetEAHistoryStats(int &trades,double &winRate,double &profitFactor,
-                           int &wins,int &losses)
-{
-   trades=0;
-   winRate=0.0;
-   profitFactor=0.0;
-   wins=0;
-   losses=0;
-
-   if(!HistorySelect(0,TimeCurrent()))
-      return;
-
-   static int cachedHistoryDeals=-1;
-   static int cachedTrades=0, cachedWins=0, cachedLosses=0;
-   static double cachedWinRate=0.0, cachedProfitFactor=0.0;
-   int totalDeals=HistoryDealsTotal();
-   if(totalDeals==cachedHistoryDeals)
-   {
-      trades=cachedTrades;
-      winRate=cachedWinRate;
-      profitFactor=cachedProfitFactor;
-      wins=cachedWins;
-      losses=cachedLosses;
-      return;
-   }
-
-   NQAccountPositionStat positions[];
-   int positionCount=0;
-
-   for(int d=0;d<totalDeals;d++)
-   {
-      ulong deal=HistoryDealGetTicket(d);
-      if(deal==0) continue;
-      if(HistoryDealGetInteger(deal,DEAL_MAGIC)!=MagicNumber) continue;
-      if(HistoryDealGetString(deal,DEAL_SYMBOL)!=_Symbol) continue;
-
-      long dealType=HistoryDealGetInteger(deal,DEAL_TYPE);
-      if(dealType!=DEAL_TYPE_BUY && dealType!=DEAL_TYPE_SELL)
-         continue;
-
-      ulong positionId=(ulong)HistoryDealGetInteger(deal,DEAL_POSITION_ID);
-      if(positionId==0) continue;
-
-      int index=-1;
-      for(int p=0;p<positionCount;p++)
-      {
-         if(positions[p].positionId==positionId)
-         {
-            index=p;
-            break;
-         }
-      }
-
-      if(index<0)
-      {
-         index=positionCount;
-         positionCount++;
-         ArrayResize(positions,positionCount);
-         positions[index].positionId=positionId;
-         positions[index].netResult=0.0;
-         positions[index].isClosed=false;
-      }
-
-      positions[index].netResult+=HistoryDealGetDouble(deal,DEAL_PROFIT)
-                                 +HistoryDealGetDouble(deal,DEAL_SWAP)
-                                 +HistoryDealGetDouble(deal,DEAL_COMMISSION)
-                                 +HistoryDealGetDouble(deal,DEAL_FEE);
-
-      long entry=HistoryDealGetInteger(deal,DEAL_ENTRY);
-      if(entry==DEAL_ENTRY_OUT || entry==DEAL_ENTRY_OUT_BY || entry==DEAL_ENTRY_INOUT)
-         positions[index].isClosed=true;
-   }
-
-   // Exclude any position that still has an open remainder.
-   for(int p=0;p<positionCount;p++)
-   {
-      for(int pos=0;pos<PositionsTotal();pos++)
-      {
-         ulong ticket=PositionGetTicket(pos);
-         if(ticket==0) continue;
-         if((ulong)PositionGetInteger(POSITION_IDENTIFIER)==positions[p].positionId)
-         {
-            positions[p].isClosed=false;
-            break;
-         }
-      }
-   }
-
-   double grossProfit=0.0;
-   double grossLoss=0.0;
-   for(int p=0;p<positionCount;p++)
-   {
-      if(!positions[p].isClosed) continue;
-      double result=positions[p].netResult;
-      trades++;
-      if(result>0.0)
-      {
-         wins++;
-         grossProfit+=result;
-      }
-      else if(result<0.0)
-      {
-         losses++;
-         grossLoss+=MathAbs(result);
-      }
-   }
-
-   if(trades>0)
-      winRate=100.0*(double)wins/(double)trades;
-   if(grossLoss>0.0)
-      profitFactor=grossProfit/grossLoss;
-   else if(grossProfit>0.0)
-      profitFactor=-1.0;
-
-   cachedHistoryDeals=totalDeals;
-   cachedTrades=trades;
-   cachedWinRate=winRate;
-   cachedProfitFactor=profitFactor;
-   cachedWins=wins;
-   cachedLosses=losses;
-}
-
-// Keep the two zoom controls as one group centered in the header.
-// The live status stays right-aligned and no longer pushes the controls around.
-void NQREXPositionHeaderZoomControls()
-{
-   if(ObjectFind(0,"NQ_Main")<0 || ObjectFind(0,"NQ_Active")<0 ||
-      ObjectFind(0,"NQ_ZoomIn")<0 || ObjectFind(0,"NQ_ZoomOut")<0 ||
-      ObjectFind(0,"NQ_Minimize")<0)
-      return;
-
-   int panelX=(int)ObjectGetInteger(0,"NQ_Main",OBJPROP_XDISTANCE);
-   int panelW=(int)ObjectGetInteger(0,"NQ_Main",OBJPROP_XSIZE);
-   int outWidth=(int)ObjectGetInteger(0,"NQ_ZoomOut",OBJPROP_XSIZE);
-   int inWidth=(int)ObjectGetInteger(0,"NQ_ZoomIn",OBJPROP_XSIZE);
-   int minWidth=(int)ObjectGetInteger(0,"NQ_Minimize",OBJPROP_XSIZE);
-   int buttonGap=NQScaleX(4);
-   int controlsWidth=outWidth+inWidth+minWidth+2*buttonGap;
-   int controlsLeft=panelX+(panelW-controlsWidth)/2;
-
-   // Keep the centered group clear of the right-aligned status caption on narrow panels.
-   int statusWidth=0;
-   string statusText=ObjectGetString(0,"NQ_Active",OBJPROP_TEXT);
-   int statusFont=(int)ObjectGetInteger(0,"NQ_Active",OBJPROP_FONTSIZE);
-   if(TextSetFont("Tahoma",statusFont,FW_BOLD))
-   {
-      uint measuredWidth=0,measuredHeight=0;
-      if(TextGetSize(statusText,measuredWidth,measuredHeight))
-         statusWidth=(int)measuredWidth;
-   }
-   int statusRight=(int)ObjectGetInteger(0,"NQ_Active",OBJPROP_XDISTANCE);
-   int statusLeft=statusRight-statusWidth;
-   int safeRight=statusLeft-NQScaleX(6);
-   if(controlsLeft+controlsWidth>safeRight)
-      controlsLeft=safeRight-controlsWidth;
-
-   int safeLeft=panelX+NQScaleX(6);
-   if(controlsLeft<safeLeft)
-      controlsLeft=safeLeft;
-
-   ObjectSetInteger(0,"NQ_ZoomOut",OBJPROP_XDISTANCE,controlsLeft);
-   ObjectSetInteger(0,"NQ_ZoomIn",OBJPROP_XDISTANCE,controlsLeft+outWidth+buttonGap);
-   ObjectSetInteger(0,"NQ_Minimize",OBJPROP_XDISTANCE,
-                    controlsLeft+outWidth+buttonGap+inWidth+buttonGap);
-}
-
-void NQREXUpdateControlHeader()
-{
-   if(ObjectFind(0,"NQ_Active")<0) return;
-   NQREX_RUN_STATE state=NQREXGetRunState();
-   bool outsideTradingHours=(EnableOrari && !Hour_trade_allowed(coefstart,coefstop));
-   string status="● ACTIVE";
-   color statusColor=NQ_GREEN;
-   if(state==NQREX_MONEY_LOCK || state==NQREX_PERCENT_LOCK)
-   {
-      status="● LOCKED";
-      statusColor=NQ_RED;
-   }
-   bool paused=(state==NQREX_MANUAL_PAUSE || state==NQREX_DAILY_PROFIT_PAUSE || outsideTradingHours);
-   if(paused)
-   {
-      status="PAUSED";
-      statusColor=NQ_ORANGE;
-   }
-   // Keep the pause mark and status in one right-aligned header label.
-   // This avoids a separately positioned glyph drifting away from PAUSED.
-   if(paused)
-      status="||  PAUSED";
-   ObjectSetString(0,"NQ_Active",OBJPROP_TEXT,status);
-   ObjectSetString(0,"NQ_Active",OBJPROP_FONT,"Tahoma");
-   ObjectSetInteger(0,"NQ_Active",OBJPROP_COLOR,statusColor);
-   NQREXPositionHeaderZoomControls();
-}
-
-void NQCreatePanel()
-{
-   int px = 10;
-   int py = 10;
-   double requestedScale=NQPanelZoom*NQPanelDpiScale*NQPanelAutoScale;
-   NQPanelEffectiveScale=MathMax(0.90,MathMin(2.40,requestedScale));
-   int panelW=(int)MathRound(320.0*NQPanelEffectiveScale);
-   int panelH=(int)MathRound(424.0*NQPanelEffectiveScale);
-
-   // Geometry and fonts share the same effective scale so text never drifts from its box.
-   NQPanelScaleX=(double)panelW/320.0;
-   NQPanelScaleY=(double)panelH/424.0;
-
-   int pad=NQScaleX(12);
-   int right=px+panelW-pad;
-
-   NQCreateRect("NQ_Main",px,py,panelW,panelH,NQ_BG,NQ_BORDER);
-
-   // Header: accent bar + brand, zoom controls centered between brand and live status.
-   NQCreateRect("NQ_HeaderAccent",px+pad,py+NQScaleY(11),NQScaleX(3),NQScaleY(16),NQ_PURPLE,NQ_PURPLE);
-   ObjectSetInteger(0,"NQ_HeaderAccent",OBJPROP_ZORDER,2);
-   NQCreateLabel("NQ_Brand",px+pad+NQScaleX(8),py+NQScaleY(9),"NQ REX",NQScaleFont(13),NQ_PURPLE,true);
-   ObjectSetString(0,"NQ_Brand",OBJPROP_FONT,"Tahoma");
-   int zoomButtonW=NQScaleX(28);
-   int minButtonW=NQScaleX(20);
-   int zoomGap=NQScaleX(4);
-   int zoomGroupW=2*zoomButtonW+minButtonW+2*zoomGap;
-   int zoomLeft=px+(panelW-zoomGroupW)/2;
-   NQCreateButton("NQ_ZoomOut",zoomLeft,py+NQScaleY(10),zoomButtonW,NQScaleY(18),"🔍−",NQ_TEXT,C'43,33,64',C'78,58,112',NQScaleFont(8));
-   ObjectSetString(0,"NQ_ZoomOut",OBJPROP_FONT,"Segoe UI Symbol");
-   NQCreateButton("NQ_ZoomIn",zoomLeft+zoomButtonW+zoomGap,py+NQScaleY(10),zoomButtonW,NQScaleY(18),"🔍+",NQ_TEXT,C'43,33,64',C'78,58,112',NQScaleFont(8));
-   ObjectSetString(0,"NQ_ZoomIn",OBJPROP_FONT,"Segoe UI Symbol");
-   NQCreateButton("NQ_Minimize",zoomLeft+2*zoomButtonW+2*zoomGap,py+NQScaleY(10),
-                  minButtonW,NQScaleY(18),NQPanelMinimized?"□":"—",
-                  NQ_TEXT,C'43,33,64',C'78,58,112',NQScaleFont(10));
-   NQCreateRightLabel("NQ_Active",right,py+NQScaleY(12),"● ACTIVE",NQScaleFont(7),NQ_GREEN,true);
-   NQREXUpdateControlHeader();
-   NQCreateLabel("NQ_Subtitle",px+pad+NQScaleX(8),py+NQScaleY(28),"NASDAQ ALGORITHMIC SYSTEM",NQFontLabel(),NQ_MUTED,false);
-   NQCreateRect("NQ_Div1",px+pad,py+NQScaleY(47),panelW-2*pad,MathMax(1,NQScaleY(1)),NQ_BORDER,NQ_BORDER);
-
-   // Symbol / timeframe row
-   NQCreateLabel("NQ_SymbolLabel",px+pad,py+NQScaleY(54),"SYMBOL / TF",NQScaleFont(6),NQ_MUTED,false);
-   NQCreateRightLabel("NQ_Symbol",right,py+NQScaleY(53),_Symbol+"  |  "+EnumToString(_Period),NQScaleFont(7),NQ_TEXT,true);
-
-   if(NQPanelMinimized)
-   {
-      ObjectSetInteger(0,"NQ_Main",OBJPROP_YSIZE,NQScaleY(70));
-      ObjectSetString(0,"NQ_Minimize",OBJPROP_TEXT,"□");
-      return;
-   }
-
-   NQCreateRect("NQ_Div2",px+pad,py+NQScaleY(70),panelW-2*pad,MathMax(1,NQScaleY(1)),NQ_BORDER,NQ_BORDER);
-
-   // Four compact statistic cards with a colored top accent.
-   int cardY=py+NQScaleY(78);
-   int cardH=NQScaleY(44);
-   int cardGap=NQScaleX(5);
-   int cardW=(panelW-2*pad-3*cardGap)/4;
-   int startX=px+pad;
-
-   string cardTitles[4] = {"BALANCE","EQUITY","LIVE SPREAD","LOT SIZE"};
-   string cardBase[4]   = {"NQ_CardBalance","NQ_CardEquity","NQ_CardSpread","NQ_CardLots"};
-   string cardValue[4]  = {"NQ_ValueBalance","NQ_ValueEquity","NQ_ValueSpread","NQ_ValueLots"};
-   color  cardAccent[4] = {NQ_PURPLE,NQ_BLUE,NQ_GREEN,NQ_ORANGE};
-
-   for(int i=0;i<4;i++)
-   {
-      int cx=startX+i*(cardW+cardGap);
-      NQCreateRect(cardBase[i],cx,cardY,cardW,cardH,NQ_CARD,NQ_BORDER);
-      NQCreateRect("NQ_CardAccent"+IntegerToString(i),cx,cardY,cardW,MathMax(1,NQScaleY(2)),cardAccent[i],cardAccent[i]);
-      ObjectSetInteger(0,"NQ_CardAccent"+IntegerToString(i),OBJPROP_ZORDER,2);
-      NQCreateLabel("NQ_Title"+IntegerToString(i),cx+NQScaleX(5),cardY+NQScaleY(8),cardTitles[i],NQFontLabel(),NQ_MUTED,false);
-      NQCreateCenterLabel(cardValue[i],cx+cardW/2,cardY+NQScaleY(30),"--",NQFontCardValue(),NQ_TEXT,true);
-   }
-
-   int colY=cardY+cardH+NQScaleY(7);
-   NQCreateRect("NQ_Div3",px+pad,colY,panelW-2*pad,MathMax(1,NQScaleY(1)),NQ_BORDER,NQ_BORDER);
-
-   // Balanced two-column information area
-   int sectionY=colY+NQScaleY(8);
-   int colGap=NQScaleX(8);
-   int colW=(panelW-2*pad-colGap)/2;
-   int leftX=px+pad;
-   int rx=leftX+colW+colGap;
-   int sectionH=NQScaleY(156);
-   NQProgressBarWidth=colW-NQScaleX(20);
-
-   NQCreateRect("NQ_PerformanceCard",leftX,sectionY,colW,sectionH,NQ_CARD,NQ_BORDER);
-   NQCreateRect("NQ_PerfAccent",leftX,sectionY,colW,MathMax(1,NQScaleY(2)),NQ_PURPLE,NQ_PURPLE);
-   ObjectSetInteger(0,"NQ_PerfAccent",OBJPROP_ZORDER,2);
-   NQCreateLabel("NQ_PerformanceTitle",leftX+NQScaleX(10),sectionY+NQScaleY(9),"EA PERFORMANCE",NQFontSectionTitle(),NQ_PURPLE,true);
-
-   int rowStart = sectionY + NQScaleY(28);
-   int rowPitch = NQScaleY(15);
-
-   NQCreateLabel("NQ_PerfLabel1",leftX+NQScaleX(10),rowStart+0*rowPitch,"Today's Trades",NQScaleFont(6),NQ_TEXT,false);
-   NQCreateRightLabel("NQ_PerfValue1",leftX+colW-NQScaleX(10),rowStart+0*rowPitch,"--",NQFontValue(),NQ_TEXT,true);
-   NQCreateLabel("NQ_PerfLabel2",leftX+NQScaleX(10),rowStart+1*rowPitch,"Today P/L",NQScaleFont(6),NQ_TEXT,false);
-   NQCreateRightLabel("NQ_PerfValue2",leftX+colW-NQScaleX(10),rowStart+1*rowPitch,"--",NQFontValue(),NQ_TEXT,true);
-   NQCreateLabel("NQ_PerfLabel3",leftX+NQScaleX(10),rowStart+2*rowPitch,"Floating P/L",NQScaleFont(6),NQ_TEXT,false);
-   NQCreateRightLabel("NQ_PerfValue3",leftX+colW-NQScaleX(10),rowStart+2*rowPitch,"--",NQFontValue(),NQ_TEXT,true);
-   NQCreateLabel("NQ_PerfLabel4",leftX+NQScaleX(10),rowStart+3*rowPitch,"Symbol P/L",NQScaleFont(6),NQ_TEXT,false);
-   NQCreateRightLabel("NQ_PerfValue4",leftX+colW-NQScaleX(10),rowStart+3*rowPitch,"--",NQFontValue(),NQ_TEXT,true);
-   NQCreateLabel("NQ_PerfLabel5",leftX+NQScaleX(10),rowStart+4*rowPitch,"Win Rate",NQScaleFont(6),NQ_TEXT,false);
-   NQCreateRightLabel("NQ_PerfValue5",leftX+colW-NQScaleX(10),rowStart+4*rowPitch,"--",NQFontValue(),NQ_TEXT,true);
-   NQCreateLabel("NQ_PerfLabel6",leftX+NQScaleX(10),rowStart+5*rowPitch,"Profit Factor",NQScaleFont(6),NQ_TEXT,false);
-   NQCreateRightLabel("NQ_PerfValue6",leftX+colW-NQScaleX(10),rowStart+5*rowPitch,"--",NQFontValue(),NQ_TEXT,true);
-   NQCreateLabel("NQ_PerfLabel7",leftX+NQScaleX(10),rowStart+6*rowPitch,"TP MODE",NQScaleFont(6),NQ_TEXT,false);
-   NQCreateRightLabel("NQ_PerfValue7",leftX+colW-NQScaleX(10),rowStart+6*rowPitch,"--",NQFontValue(),NQ_TEXT,true);
-
-   // Daily profit usage is placed at the bottom of EA PERFORMANCE only.
-   int profitBarLabelY=sectionY+NQScaleY(132);
-   int profitBarY=sectionY+NQScaleY(144);
-   int profitBarH=MathMax(4,NQScaleY(4));
-   int profitBarX=leftX+NQScaleX(10);
-   int profitBarW=NQProgressBarWidth;
-   NQCreateLabel("NQ_ProfitBarLabel",profitBarX,profitBarLabelY,"PROFIT USAGE",NQScaleFont(6),NQ_MUTED,true);
-   NQCreateRightLabel("NQ_ProfitBarValue",leftX+colW-NQScaleX(10),profitBarLabelY,"--",NQFontValue(),NQ_GREEN,true);
-   NQCreateRect("NQ_ProfitTrack",profitBarX,profitBarY,profitBarW,profitBarH,NQ_TRACK,NQ_TRACK);
-   NQCreateRect("NQ_ProfitFill",profitBarX,profitBarY,1,profitBarH,NQ_GREEN,NQ_GREEN);
-
-   NQCreateRect("NQ_MonitorCard",rx,sectionY,colW,sectionH,NQ_CARD,NQ_BORDER);
-   NQCreateRect("NQ_MonitorAccent",rx,sectionY,colW,MathMax(1,NQScaleY(2)),NQ_BLUE,NQ_BLUE);
-   ObjectSetInteger(0,"NQ_MonitorAccent",OBJPROP_ZORDER,2);
-   NQCreateLabel("NQ_MonitorTitle",rx+NQScaleX(10),sectionY+NQScaleY(9),"SYSTEM MONITOR",NQFontSectionTitle(),NQ_BLUE,true);
-
-   int monitorRowStart = sectionY + NQScaleY(28);
-   int monitorRowPitch = NQScaleY(16);
-   NQCreateLabel("NQ_MonitorLabel1",rx+NQScaleX(10),monitorRowStart+0*monitorRowPitch,"Connection",NQScaleFont(6),NQ_TEXT,false);
-   NQCreateRightLabel("NQ_MonitorValue1",rx+colW-NQScaleX(10),monitorRowStart+0*monitorRowPitch,"--",NQFontValue(),NQ_GREEN,true);
-   NQCreateLabel("NQ_MonitorLabel2",rx+NQScaleX(10),monitorRowStart+1*monitorRowPitch,"License",NQScaleFont(6),NQ_TEXT,false);
-   NQCreateRightLabel("NQ_MonitorValue2",rx+colW-NQScaleX(10),monitorRowStart+1*monitorRowPitch,"--",NQFontValue(),NQ_GREEN,true);
-   NQCreateLabel("NQ_MonitorLabel3",rx+NQScaleX(10),monitorRowStart+2*monitorRowPitch,"Indicator",NQScaleFont(6),NQ_TEXT,false);
-   NQCreateRightLabel("NQ_MonitorValue3",rx+colW-NQScaleX(10),monitorRowStart+2*monitorRowPitch,"--",NQFontValue(),NQ_GREEN,true);
-   NQCreateLabel("NQ_MonitorLabel4",rx+NQScaleX(10),monitorRowStart+3*monitorRowPitch,"Risk Protection",NQScaleFont(6),NQ_TEXT,false);
-   NQCreateRightLabel("NQ_MonitorValue4",rx+colW-NQScaleX(10),monitorRowStart+3*monitorRowPitch,"--",NQFontValue(),NQ_ORANGE,true);
-
-   // Loss labels follow the same vertical rhythm as the system monitor rows.
-   int moneyY = sectionY + NQScaleY(94);
-   int percentY = sectionY + NQScaleY(109);
-   NQCreateLabel("NQ_RiskMoneyLabel",rx+NQScaleX(10),moneyY,"Money Limit",NQScaleFont(6),NQ_TEXT,false);
-   NQCreateRightLabel("NQ_RiskMoneyValue",rx+colW-NQScaleX(10),moneyY,"--",NQFontValue(),NQ_TEXT,true);
-   NQCreateLabel("NQ_RiskPercentLabel",rx+NQScaleX(10),percentY,"Percentage Limit",NQScaleFont(6),NQ_TEXT,false);
-   NQCreateRightLabel("NQ_RiskPercentValue",rx+colW-NQScaleX(10),percentY,"--",NQFontValue(),NQ_TEXT,true);
-
-   int barLabelY = sectionY + NQScaleY(132);
-   NQCreateLabel("NQ_RiskBarLabel",rx+NQScaleX(10),barLabelY,"LOSS USAGE",NQScaleFont(6),NQ_MUTED,true);
-   int barY = sectionY + NQScaleY(144);
-   int barH = MathMax(4,NQScaleY(4));
-   int barX = rx+NQScaleX(10);
-   int barW = NQProgressBarWidth;
-   NQCreateRect("NQ_RiskTrack",barX,barY,barW,barH,NQ_TRACK,NQ_TRACK);
-   NQCreateRect("NQ_RiskFill",barX,barY,1,barH,NQ_PURPLE,NQ_PURPLE);
-
-   // Full-width account history section, aligned beneath both upper columns.
-   int accountX=px+pad;
-   int accountY=sectionY+sectionH+NQScaleY(8);
-   int accountW=panelW-2*pad;
-   int accountH=NQScaleY(75);
-   NQCreateRect("NQ_AccountPerformanceCard",accountX,accountY,accountW,accountH,NQ_CARD,NQ_BORDER);
-   NQCreateRect("NQ_AccountAccent",accountX,accountY,accountW,MathMax(1,NQScaleY(2)),NQ_PURPLE,NQ_PURPLE);
-   ObjectSetInteger(0,"NQ_AccountAccent",OBJPROP_ZORDER,2);
-   NQCreateLabel("NQ_AccountPerformanceTitle",accountX+NQScaleX(10),accountY+NQScaleY(6),
-                 "ACCOUNT PERFORMANCE",NQFontSectionTitle(),NQ_PURPLE,true);
-
-   int accountLabelY1=accountY+NQScaleY(19);
-   int accountValueY1=accountY+NQScaleY(32);
-   int accountLabelY2=accountY+NQScaleY(48);
-   int accountValueY2=accountY+NQScaleY(60);
-   int accountCol1=accountX+NQScaleX(10);
-   int accountCol2=accountX+accountW/3;
-   int accountCol3=accountX+(2*accountW)/3;
-   int accountColW=accountW/3;
-   int accountCenter1=accountX+accountColW/2;
-   int accountCenter2=accountX+accountColW+accountColW/2;
-   int accountCenter3=accountX+2*accountColW+accountColW/2;
-
-   NQCreateLabel("NQ_AccountTradesLabel",accountCol1,accountLabelY1,"Closed Trades",NQFontLabel(),NQ_MUTED,false);
-   NQCreateCenterTopLabel("NQ_AccountTradesValue",accountCenter1,accountValueY1,"--",NQFontValue(),NQ_TEXT,true);
-   NQCreateLabel("NQ_AccountNetLabel",accountCol2,accountLabelY1,"Net P/L",NQFontLabel(),NQ_MUTED,false);
-   NQCreateCenterTopLabel("NQ_AccountNetValue",accountCenter2,accountValueY1,"--",NQFontValue(),NQ_TEXT,true);
-   NQCreateLabel("NQ_AccountWinRateLabel",accountCol3,accountLabelY1,"Win Rate",NQFontLabel(),NQ_MUTED,false);
-   NQCreateCenterTopLabel("NQ_AccountWinRateValue",accountCenter3,accountValueY1,"--",NQFontValue(),NQ_TEXT,true);
-
-   NQCreateLabel("NQ_AccountFactorLabel",accountCol1,accountLabelY2,"Profit Factor",NQFontLabel(),NQ_MUTED,false);
-   NQCreateCenterTopLabel("NQ_AccountFactorValue",accountCenter1,accountValueY2,"--",NQFontValue(),NQ_TEXT,true);
-   NQCreateLabel("NQ_AccountWinsLabel",accountCol2,accountLabelY2,"Wins",NQFontLabel(),NQ_MUTED,false);
-   NQCreateCenterTopLabel("NQ_AccountWinsValue",accountCenter2,accountValueY2,"--",NQFontValue(),NQ_GREEN,true);
-   NQCreateLabel("NQ_AccountLossesLabel",accountCol3,accountLabelY2,"Losses",NQFontLabel(),NQ_MUTED,false);
-   NQCreateCenterTopLabel("NQ_AccountLossesValue",accountCenter3,accountValueY2,"--",NQFontValue(),NQ_RED,true);
-
-   int btnY = accountY + accountH + NQScaleY(8);
-   int buttonGap=NQScaleX(5), buttonH=NQScaleY(24);
-   int buttonW=(panelW-2*pad-2*buttonGap)/3;
-   NQCreateButton("NQ_Play",px+pad,btnY,buttonW,buttonH,"▶ PLAY",C'209,250,229',C'18,110,78',C'18,110,78',NQScaleFont(8));
-   int pauseButtonX=px+pad+buttonW+buttonGap;
-   // One native button keeps its full hitbox and centers the complete caption.
-   NQCreateButton("NQ_Pause",pauseButtonX,btnY,buttonW,buttonH,"||  PAUSE",
-                  C'254,243,199',C'150,100,30',C'150,100,30',NQScaleFont(8));
-   ObjectDelete(0,"NQ_PauseButtonGlyph");
-   ObjectDelete(0,"NQ_PauseButtonCaption");
-   ObjectDelete(0,"NQ_PauseButtonGlyph_Bar1");
-   ObjectDelete(0,"NQ_PauseButtonGlyph_Bar2");
-   ObjectDelete(0,"NQ_PauseCaption");
-   int closeButtonX=pauseButtonX+buttonW+buttonGap;
-   int closeButtonW=px+panelW-pad-closeButtonX;
-   NQCreateButton("NQ_CloseAll",closeButtonX,btnY,closeButtonW,buttonH,"CLOSE ALL",C'254,226,226',C'145,45,58',C'145,45,58',NQScaleFont(8));
-
-   int captionY = btnY + buttonH + NQScaleY(4);
-   // Close All affects every open position on this chart symbol.
-   NQCreateLabel("NQ_FooterCaption",px+pad,captionY,"All open positions on current chart symbol",NQScaleFont(5),NQ_MUTED,false);
-   NQCreateRightLabel("NQ_Version",right,captionY,"v1.0 · NQ REX SYSTEM",NQScaleFont(5),NQ_FAINT,false);
-}
-
-void NQUpdatePanel()
-{
-   static datetime lastPanelRefresh=0;
-   datetime panelNow=TimeCurrent();
-   if(panelNow<=0 || (panelNow==lastPanelRefresh && !NQPanelForceRefresh)) return;
-   lastPanelRefresh=panelNow;
-   NQPanelForceRefresh=false;
-   if(!ShowPanel || SiamoInTestOscuro) return;
-   if(ObjectFind(0,"NQ_Main")<0) NQCreatePanel();
-   NQREXUpdateControlHeader();
-   if(NQPanelMinimized) return;
-
-   double profitSymbol=0.0, profitMagic=0.0, profitChart=0.0;
-   CalcolaDati(profitSymbol,profitMagic,profitChart);
-
-   MqlDateTime dt;
-   TimeToStruct(TimeCurrent(),dt);
-   dt.hour=0; dt.min=0; dt.sec=0;
-   datetime dayStart=StructToTime(dt);
-   int todayTrades=0;
-   double todayPL=0.0;
-   if(HistorySelect(dayStart,TimeCurrent()))
-   {
-      for(int d=0;d<HistoryDealsTotal();d++)
-      {
-         ulong deal=HistoryDealGetTicket(d);
-         if(deal==0) continue;
-         if(HistoryDealGetInteger(deal,DEAL_MAGIC)!=MagicNumber) continue;
-         if(HistoryDealGetString(deal,DEAL_SYMBOL)!=_Symbol) continue;
-         long entry=HistoryDealGetInteger(deal,DEAL_ENTRY);
-         double net=HistoryDealGetDouble(deal,DEAL_PROFIT)
-                   +HistoryDealGetDouble(deal,DEAL_SWAP)
-                   +HistoryDealGetDouble(deal,DEAL_COMMISSION);
-         todayPL+=net;
-         if(entry==DEAL_ENTRY_OUT || entry==DEAL_ENTRY_OUT_BY) todayTrades++;
-      }
-   }
-
-   int accountTrades=0, accountWins=0, accountLosses=0;
-   double accountNetPL=0.0, accountWinRate=0.0, accountProfitFactor=0.0;
-   NQGetAccountHistoryStats(accountTrades,accountNetPL,accountWinRate,
-                            accountProfitFactor,accountWins,accountLosses);
-
-   int eaClosedTrades=0, eaWins=0, eaLosses=0;
-   double eaWinRate=0.0, eaProfitFactor=0.0;
-   NQGetEAHistoryStats(eaClosedTrades,eaWinRate,eaProfitFactor,eaWins,eaLosses);
-
-   double bid=SymbolInfoDouble(_Symbol,SYMBOL_BID);
-   double ask=SymbolInfoDouble(_Symbol,SYMBOL_ASK);
-   double spreadPoints=(_Point>0.0)?(ask-bid)/_Point:0.0;
-
-   ObjectSetString(0,"NQ_Symbol",OBJPROP_TEXT,_Symbol+"  |  "+EnumToString(_Period));
-   ObjectSetString(0,"NQ_ValueBalance",OBJPROP_TEXT,DoubleToString(AccountInfoDouble(ACCOUNT_BALANCE),2));
-   ObjectSetString(0,"NQ_ValueEquity",OBJPROP_TEXT,DoubleToString(AccountInfoDouble(ACCOUNT_EQUITY),2));
-   ObjectSetString(0,"NQ_ValueSpread",OBJPROP_TEXT,DoubleToString(spreadPoints,0));
-   ObjectSetString(0,"NQ_ValueLots",OBJPROP_TEXT,DoubleToString(LottoDaTradare,2));
-
-   int topCardValueWidth=MathMax(1,NQScaleX(70)-NQScaleX(4));
-   int topCardValueHeight=MathMax(14,NQScaleY(20));
-   NQFitLabelToBox("NQ_ValueBalance",NQFontCardValue(),8,topCardValueWidth,topCardValueHeight);
-   NQFitLabelToBox("NQ_ValueEquity",NQFontCardValue(),8,topCardValueWidth,topCardValueHeight);
-   NQFitLabelToBox("NQ_ValueSpread",NQFontCardValue(),8,topCardValueWidth,topCardValueHeight);
-   NQFitLabelToBox("NQ_ValueLots",NQFontCardValue(),8,topCardValueWidth,topCardValueHeight);
-
-   ObjectSetString(0,"NQ_PerfValue1",OBJPROP_TEXT,IntegerToString(todayTrades));
-   ObjectSetString(0,"NQ_PerfValue2",OBJPROP_TEXT,DoubleToString(todayPL,2));
-   ObjectSetString(0,"NQ_PerfValue3",OBJPROP_TEXT,DoubleToString(profitChart,2));
-   ObjectSetString(0,"NQ_PerfValue4",OBJPROP_TEXT,DoubleToString(profitSymbol,2));
-   ObjectSetString(0,"NQ_PerfValue5",OBJPROP_TEXT,DoubleToString(eaWinRate,1)+"%");
-   string eaFactorText="--";
-   if(eaProfitFactor<0.0)
-      eaFactorText="INF";
-   else if(eaClosedTrades>0)
-      eaFactorText=DoubleToString(eaProfitFactor,2);
-   ObjectSetString(0,"NQ_PerfValue6",OBJPROP_TEXT,eaFactorText);
-   ObjectSetString(0,"NQ_PerfValue7",OBJPROP_TEXT,NQREXSelectedTargetName());
-
-   ObjectSetString(0,"NQ_AccountTradesValue",OBJPROP_TEXT,IntegerToString(accountTrades));
-   ObjectSetString(0,"NQ_AccountNetValue",OBJPROP_TEXT,DoubleToString(accountNetPL,2));
-   ObjectSetString(0,"NQ_AccountWinRateValue",OBJPROP_TEXT,DoubleToString(accountWinRate,1)+"%");
-   string accountFactorText="--";
-   if(accountProfitFactor<0.0)
-      accountFactorText="INF";
-   else if(accountTrades>0)
-      accountFactorText=DoubleToString(accountProfitFactor,2);
-   ObjectSetString(0,"NQ_AccountFactorValue",OBJPROP_TEXT,accountFactorText);
-   ObjectSetString(0,"NQ_AccountWinsValue",OBJPROP_TEXT,IntegerToString(accountWins));
-   ObjectSetString(0,"NQ_AccountLossesValue",OBJPROP_TEXT,IntegerToString(accountLosses));
-
-   int accountValueWidth=MathMax(1,NQScaleX(90));
-   int accountValueHeight=MathMax(14,NQScaleY(18));
-   NQFitLabelToBox("NQ_AccountTradesValue",NQFontValue(),8,accountValueWidth,accountValueHeight);
-   NQFitLabelToBox("NQ_AccountNetValue",NQFontValue(),8,accountValueWidth,accountValueHeight);
-   NQFitLabelToBox("NQ_AccountWinRateValue",NQFontValue(),8,accountValueWidth,accountValueHeight);
-   NQFitLabelToBox("NQ_AccountFactorValue",NQFontValue(),8,accountValueWidth,accountValueHeight);
-   NQFitLabelToBox("NQ_AccountWinsValue",NQFontValue(),8,accountValueWidth,accountValueHeight);
-   NQFitLabelToBox("NQ_AccountLossesValue",NQFontValue(),8,accountValueWidth,accountValueHeight);
-   ObjectSetInteger(0,"NQ_AccountNetValue",OBJPROP_COLOR,accountNetPL>=0.0?NQ_GREEN:NQ_RED);
-
-   bool connected=(bool)TerminalInfoInteger(TERMINAL_CONNECTED);
-   bool licenseOk=NQLicenseOK && !CheckExpiration();
-   bool protection=(CloseInPercentageLoss || MonetaryStopLoss);
-   ObjectSetString(0,"NQ_MonitorValue1",OBJPROP_TEXT,connected?"ONLINE":"OFFLINE");
-   ObjectSetInteger(0,"NQ_MonitorValue1",OBJPROP_COLOR,connected?NQ_GREEN:NQ_RED);
-   ObjectSetString(0,"NQ_MonitorValue2",OBJPROP_TEXT,licenseOk?"OK":"CHECK");
-   ObjectSetInteger(0,"NQ_MonitorValue2",OBJPROP_COLOR,licenseOk?NQ_GREEN:NQ_RED);
-   ObjectSetString(0,"NQ_MonitorValue3",OBJPROP_TEXT,"BUILT-IN");
-   ObjectSetInteger(0,"NQ_MonitorValue3",OBJPROP_COLOR,NQ_GREEN);
-   ObjectSetString(0,"NQ_MonitorValue4",OBJPROP_TEXT,protection?"ACTIVE":"OFF");
-   ObjectSetInteger(0,"NQ_MonitorValue4",OBJPROP_COLOR,protection?NQ_GREEN:NQ_ORANGE);
-
-   string moneyLimitText=MonetaryStopLoss?"$"+IntegerToString(MaximumMonetaryLoss):"OFF";
-   string percentLimitText=CloseInPercentageLoss?IntegerToString(LossPercentage)+"%":"OFF";
-   ObjectSetString(0,"NQ_RiskMoneyValue",OBJPROP_TEXT,moneyLimitText);
-   ObjectSetInteger(0,"NQ_RiskMoneyValue",OBJPROP_COLOR,MonetaryStopLoss?NQ_TEXT:NQ_MUTED);
-   ObjectSetString(0,"NQ_RiskPercentValue",OBJPROP_TEXT,percentLimitText);
-   ObjectSetInteger(0,"NQ_RiskPercentValue",OBJPROP_COLOR,CloseInPercentageLoss?NQ_TEXT:NQ_MUTED);
-   double riskRatio=0.0;
-   if(MonetaryStopLoss && MaximumMonetaryLoss>0 && profitChart<0.0)
-      riskRatio=MathMin(1.0,MathAbs(profitChart)/(double)MaximumMonetaryLoss);
-   int barMaxWidth=(NQProgressBarWidth>0)?NQProgressBarWidth:MathMax(1,NQScaleX(124));
-   int fillWidth=(int)MathRound((double)barMaxWidth*riskRatio);
-   ObjectSetInteger(0,"NQ_RiskFill",OBJPROP_XSIZE,MathMax(1,fillWidth));
-   ObjectSetInteger(0,"NQ_RiskFill",OBJPROP_YSIZE,MathMax(4,NQScaleY(4)));
-   ObjectSetInteger(0,"NQ_RiskTrack",OBJPROP_YSIZE,MathMax(4,NQScaleY(4)));
-
-   if(DailyProfitProtection && DailyProfitTargetPercent>0.0)
-   {
-      double profitUsage=NQREXDailyProfitUsagePercent();
-      int profitFillWidth=(int)MathRound((double)barMaxWidth*(profitUsage/100.0));
-      ObjectSetString(0,"NQ_ProfitBarValue",OBJPROP_TEXT,DoubleToString(profitUsage,0)+"%");
-      ObjectSetInteger(0,"NQ_ProfitBarValue",OBJPROP_COLOR,NQREXDailyProfitPercent()>=0.0?NQ_GREEN:NQ_RED);
-      ObjectSetInteger(0,"NQ_ProfitFill",OBJPROP_XSIZE,MathMax(1,profitFillWidth));
-      ObjectSetInteger(0,"NQ_ProfitFill",OBJPROP_YSIZE,MathMax(4,NQScaleY(4)));
-      ObjectSetInteger(0,"NQ_ProfitTrack",OBJPROP_YSIZE,MathMax(4,NQScaleY(4)));
-   }
-   else
-   {
-      ObjectSetString(0,"NQ_ProfitBarValue",OBJPROP_TEXT,"OFF");
-      ObjectSetInteger(0,"NQ_ProfitFill",OBJPROP_XSIZE,1);
-   }
-
-   color todayColor=(todayPL>=0.0)?NQ_GREEN:NQ_RED;
-   color floatingColor=(profitChart>=0.0)?NQ_GREEN:NQ_RED;
-   color symbolColor=(profitSymbol>=0.0)?NQ_GREEN:NQ_RED;
-   ObjectSetInteger(0,"NQ_ValueToday",OBJPROP_COLOR,todayColor);
-   ObjectSetInteger(0,"NQ_PerfValue2",OBJPROP_COLOR,todayColor);
-   ObjectSetInteger(0,"NQ_PerfValue3",OBJPROP_COLOR,floatingColor);
-   ObjectSetInteger(0,"NQ_PerfValue4",OBJPROP_COLOR,symbolColor);
-   ObjectSetInteger(0,"NQ_PerfValue5",OBJPROP_COLOR,eaWinRate>=50.0?NQ_GREEN:NQ_ORANGE);
-   ObjectSetInteger(0,"NQ_PerfValue6",OBJPROP_COLOR,eaProfitFactor>=1.0?NQ_GREEN:NQ_ORANGE);
-   ObjectSetInteger(0,"NQ_PerfValue7",OBJPROP_COLOR,NQ_TEXT);
-}
 
