@@ -2250,6 +2250,8 @@ void Kia64UpdateSessionEvents(const datetime utcNow,const datetime serverNow)
   string currentName;datetime currentStart,currentEnd,currentLocalStart,currentLocalEnd;
   if(!Kia64SessionWindow(current,utcNow,currentName,currentStart,currentEnd,currentLocalStart,currentLocalEnd))continue;
   if(utcNow<currentStart||utcNow>=currentEnd)continue;
+  datetime closedBarUtc=Kia64ServerAsUtc(closed.time);
+  if(closedBarUtc<currentStart||closedBarUtc>=currentEnd)continue;
 
   for(int reference=0;reference<current;reference++)
   {
