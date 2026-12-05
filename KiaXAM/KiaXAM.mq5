@@ -2190,11 +2190,14 @@ bool Kia64SessionWindow(const int id,const datetime utcNow,string &name,datetime
  else if(id==1){name="FRANKFURT";sh=8;eh=17;}
  else if(id==2){name="LONDON";sh=8;eh=16;em=30;}
  else if(id==3){name="NEW_YORK";sh=9;sm=30;eh=16;}else return false;
- datetime localRef=utcNow;if(id==0)localRef+=9*3600;if(id==3)localRef-=5*3600;
+ datetime localRef=utcNow;
+ if(id==0)localRef+=9*3600;
+ else if(id==1||id==2)localRef+=3600;
+ else if(id==3)localRef-=5*3600;
  MqlDateTime d;TimeToStruct(localRef,d);MqlDateTime a=d,b=d;a.hour=sh;a.min=sm;a.sec=0;b.hour=eh;b.min=em;b.sec=0;
  localStart=StructToTime(a);localEnd=StructToTime(b);
- if(id==1||id==2)offset=Kia64EuDstLocal(localStart)?2:1;
- if(id==3)offset=Kia64UsDstLocal(localStart)?-4:-5;
+ if(id==1||id==2){offset=Kia64EuDstLocal(localStart)?2:1;if(offset==2){localRef=utcNow+2*3600;TimeToStruct(localRef,d);a=d;b=d;a.hour=sh;a.min=sm;a.sec=0;b.hour=eh;b.min=em;b.sec=0;localStart=StructToTime(a);localEnd=StructToTime(b);}}
+ if(id==3){offset=Kia64UsDstLocal(localStart)?-4:-5;if(offset==-4){localRef=utcNow-4*3600;TimeToStruct(localRef,d);a=d;b=d;a.hour=sh;a.min=sm;a.sec=0;b.hour=eh;b.min=em;b.sec=0;localStart=StructToTime(a);localEnd=StructToTime(b);}}
  utcStart=localStart-offset*3600;utcEnd=localEnd-offset*3600;return true;
 }
 bool Kia64SessionRange(const datetime startUtc,const datetime endUtc,const datetime nowUtc,double &hi,double &lo,int &count){
@@ -2205,8 +2208,75 @@ bool Kia64SessionRange(const datetime startUtc,const datetime endUtc,const datet
  for(int k=0;k<n;k++){if(rr[k].time>=toServer)continue;if(rr[k].high>hi)hi=rr[k].high;if(rr[k].low<lo)lo=rr[k].low;count++;}
  return count>0;
 }
+
+#define KIA64_SESSION_EVENTS_FILE "Kia64_SessionEvents_v1.csv"
+datetime Kia64SessionV2LastEventBar=0;
+
+void Kia64WriteSessionEvent(const datetime serverNow,const datetime utcNow,const string currentSession,
+                            const string referenceSession,const string eventType,const string direction,
+                            const double refHigh,const double refLow,const MqlRates &bar)
+{
+ int h=FileOpen(KIA64_SESSION_EVENTS_FILE,FILE_READ|FILE_WRITE|FILE_CSV|FILE_ANSI|FILE_SHARE_READ|FILE_SHARE_WRITE,';');
+ if(h==INVALID_HANDLE)return;
+ if(FileSize(h)==0)
+  FileWrite(h,"snapshot_server","snapshot_utc","session","reference_session","event_type","direction",
+            "reference_high","reference_low","bar_time","bar_open","bar_high","bar_low","bar_close","symbol","magic");
+ FileSeek(h,0,SEEK_END);
+ FileWrite(h,TimeToString(serverNow,TIME_DATE|TIME_SECONDS),TimeToString(utcNow,TIME_DATE|TIME_SECONDS),
+           currentSession,referenceSession,eventType,direction,DoubleToString(refHigh,_Digits),DoubleToString(refLow,_Digits),
+           TimeToString(bar.time,TIME_DATE|TIME_MINUTES),DoubleToString(bar.open,_Digits),
+           DoubleToString(bar.high,_Digits),DoubleToString(bar.low,_Digits),DoubleToString(bar.close,_Digits),
+           _Symbol,IntegerToString(MagicNumber));
+ FileFlush(h);
+ FileClose(h);
+}
+
+void Kia64UpdateSessionEvents(const datetime utcNow,const datetime serverNow)
+{
+ MqlRates bars[];
+ ArraySetAsSeries(bars,false);
+ if(CopyRates(_Symbol,PERIOD_M1,1,2,bars)!=2)return;
+ // CopyRates places the older requested bar first; bars[1] is the latest closed M1 bar.
+ MqlRates previous=bars[0],closed=bars[1];
+ if(closed.time<=0||closed.time==Kia64SessionV2LastEventBar)return;
+ Kia64SessionV2LastEventBar=closed.time;
+
+ for(int current=1;current<4;current++)
+ {
+  string currentName;datetime currentStart,currentEnd,currentLocalStart,currentLocalEnd;
+  if(!Kia64SessionWindow(current,utcNow,currentName,currentStart,currentEnd,currentLocalStart,currentLocalEnd))continue;
+  if(utcNow<currentStart||utcNow>=currentEnd)continue;
+
+  for(int reference=0;reference<current;reference++)
+  {
+   string referenceName;datetime refStart,refEnd,refLocalStart,refLocalEnd;
+   if(!Kia64SessionWindow(reference,utcNow,referenceName,refStart,refEnd,refLocalStart,refLocalEnd))continue;
+   if(utcNow<=refStart)continue;
+
+   double refHigh,refLow;int refBars;
+   if(!Kia64SessionRange(refStart,refEnd,utcNow,refHigh,refLow,refBars))continue;
+
+   if(closed.high>refHigh&&closed.close<refHigh)
+    Kia64WriteSessionEvent(serverNow,utcNow,currentName,referenceName,"HIGH_SWEEP","BEARISH",refHigh,refLow,closed);
+   if(closed.low<refLow&&closed.close>refLow)
+    Kia64WriteSessionEvent(serverNow,utcNow,currentName,referenceName,"LOW_SWEEP","BULLISH",refHigh,refLow,closed);
+
+   if(previous.close>refHigh&&closed.close<=refHigh)
+    Kia64WriteSessionEvent(serverNow,utcNow,currentName,referenceName,"RECLAIM","BEARISH",refHigh,refLow,closed);
+   else if(previous.close<refLow&&closed.close>=refLow)
+    Kia64WriteSessionEvent(serverNow,utcNow,currentName,referenceName,"RECLAIM","BULLISH",refHigh,refLow,closed);
+
+   if(previous.close>refHigh&&closed.close>refHigh&&closed.close>previous.close)
+    Kia64WriteSessionEvent(serverNow,utcNow,currentName,referenceName,"BREAKOUT_CONTINUATION","BULLISH",refHigh,refLow,closed);
+   else if(previous.close<refLow&&closed.close<refLow&&closed.close<previous.close)
+    Kia64WriteSessionEvent(serverNow,utcNow,currentName,referenceName,"BREAKOUT_CONTINUATION","BEARISH",refHigh,refLow,closed);
+  }
+ }
+}
+
 void Kia64UpdateMultiSessionObserver(){
  datetime serverNow=TimeCurrent();if(serverNow<=0)return;datetime utcNow=Kia64ServerAsUtc(serverNow);
+ Kia64UpdateSessionEvents(utcNow,serverNow);
  datetime hourKey=(datetime)(((long)serverNow/3600)*3600);if(hourKey==Kia64SessionV2LastSnapshotHour)return;
  string nm[4];datetime us[4],ue[4],ls[4],le[4];double hi[4],lo[4];int cnt[4];bool ok[4],started[4];
  for(int i=0;i<4;i++){if(!Kia64SessionWindow(i,utcNow,nm[i],us[i],ue[i],ls[i],le[i]))return;
