@@ -2164,7 +2164,7 @@ int Kia64NthSundayDay(const int y,const int m,const int nth){
 bool Kia64EuDstLocal(const datetime t){
  MqlDateTime p;TimeToStruct(t,p);int a=Kia64LastSundayDay(p.year,3),b=Kia64LastSundayDay(p.year,10);
  if(p.mon<3||p.mon>10)return false;if(p.mon>3&&p.mon<10)return true;
- if(p.mon==3)return(p.day>a||(p.day==a&&p.hour>=2));return(p.day<b||(p.day==b&&p.hour<2));
+ if(p.mon==3)return(p.day>a||(p.day==a&&p.hour>=2));return(p.day<b||(p.day==b&&p.hour<3));
 }
 bool Kia64UsDstLocal(const datetime t){
  MqlDateTime p;TimeToStruct(t,p);int a=Kia64NthSundayDay(p.year,3,2),b=Kia64NthSundayDay(p.year,11,1);
@@ -2211,6 +2211,7 @@ bool Kia64SessionRange(const datetime startUtc,const datetime endUtc,const datet
 
 #define KIA64_SESSION_EVENTS_FILE "Kia64_SessionEvents_v1.csv"
 datetime Kia64SessionV2LastEventBar=0;
+string Kia64SessionEventStateKey(){return "Kia64SE_"+IntegerToString(MagicNumber)+"_"+_Symbol;}
 
 void Kia64WriteSessionEvent(const datetime serverNow,const datetime utcNow,const string currentSession,
                             const string referenceSession,const string eventType,const string direction,
@@ -2238,8 +2239,11 @@ void Kia64UpdateSessionEvents(const datetime utcNow,const datetime serverNow)
  if(CopyRates(_Symbol,PERIOD_M1,1,2,bars)!=2)return;
  // CopyRates places the older requested bar first; bars[1] is the latest closed M1 bar.
  MqlRates previous=bars[0],closed=bars[1];
- if(closed.time<=0||closed.time==Kia64SessionV2LastEventBar)return;
- Kia64SessionV2LastEventBar=closed.time;
+ if(closed.time<=0)return;
+ string stateKey=Kia64SessionEventStateKey();
+ if(!MQLInfoInteger(MQL_TESTER)&&GlobalVariableCheck(stateKey))
+  Kia64SessionV2LastEventBar=(datetime)GlobalVariableGet(stateKey);
+ if(closed.time<=Kia64SessionV2LastEventBar)return;
 
  for(int current=1;current<4;current++)
  {
@@ -2272,6 +2276,8 @@ void Kia64UpdateSessionEvents(const datetime utcNow,const datetime serverNow)
     Kia64WriteSessionEvent(serverNow,utcNow,currentName,referenceName,"BREAKOUT_CONTINUATION","BEARISH",refHigh,refLow,closed);
   }
  }
+ Kia64SessionV2LastEventBar=closed.time;
+ if(!MQLInfoInteger(MQL_TESTER))GlobalVariableSet(stateKey,(double)closed.time);
 }
 
 void Kia64UpdateMultiSessionObserver(){
