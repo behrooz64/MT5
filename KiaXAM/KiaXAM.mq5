@@ -2255,6 +2255,9 @@ void Kia64UpdateSessionEvents(const datetime utcNow,const datetime serverNow)
   {
    string referenceName;datetime refStart,refEnd,refLocalStart,refLocalEnd;
    if(!Kia64SessionWindow(reference,utcNow,referenceName,refStart,refEnd,refLocalStart,refLocalEnd))continue;
+   // During New York, Tokyo local date may already be tomorrow; use the latest Tokyo session.
+   if(reference==0&&utcNow<refStart)
+    if(!Kia64SessionWindow(reference,utcNow-86400,referenceName,refStart,refEnd,refLocalStart,refLocalEnd))continue;
    if(utcNow<=refStart)continue;
 
    double refHigh,refLow;int refBars;
@@ -2288,6 +2291,8 @@ void Kia64UpdateMultiSessionObserver(){
  for(int i=0;i<4;i++){if(!Kia64SessionWindow(i,utcNow,nm[i],us[i],ue[i],ls[i],le[i]))return;
   started[i]=(utcNow>=us[i]);ok[i]=false;hi[i]=0;lo[i]=0;cnt[i]=0;
   if(started[i])ok[i]=Kia64SessionRange(us[i],ue[i],utcNow,hi[i],lo[i],cnt[i]);}
+ // New York runs after Tokyo local midnight; reference the most recent Tokyo session, not tomorrow's.
+ if(utcNow<us[0]){if(Kia64SessionWindow(0,utcNow-86400,nm[0],us[0],ue[0],ls[0],le[0])){started[0]=(utcNow>=us[0]);ok[0]=started[0]&&Kia64SessionRange(us[0],ue[0],utcNow,hi[0],lo[0],cnt[0]);}}
  int f=FileOpen(KIA64_SESSION_V2_FILE,FILE_READ|FILE_WRITE|FILE_CSV|FILE_ANSI|FILE_SHARE_READ|FILE_SHARE_WRITE,';');if(f==INVALID_HANDLE)return;
  if(FileSize(f)==0)FileWrite(f,"snapshot_server","snapshot_utc","session","local_date","local_start","local_end","first_hour","range_high","range_low","closed_m1_bars","reference_ranges","symbol","magic");
  FileSeek(f,0,SEEK_END);
