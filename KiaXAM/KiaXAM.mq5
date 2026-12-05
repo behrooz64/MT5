@@ -2203,12 +2203,6 @@ int InvioOrdine(string simbolo,int cmd,double lotti, double prezzo, double stopl
       return -1;
    }
 
-   Kia64TradeDiagnostic("Request: symbol="+simbolo+
-                        "; side="+string(cmd==ORDER_TYPE_BUY ? "BUY" : "SELL")+
-                        "; volume="+DoubleToString(lotti,2)+
-                        "; filling_flags="+IntegerToString((int)fillingFlags)+
-                        "; execution="+IntegerToString((int)executionMode));
-
    for(int attempt=0; attempt<fillingCount; attempt++)
    {
       Trade.type_filling = fillingModes[attempt];
@@ -2216,15 +2210,6 @@ int InvioOrdine(string simbolo,int cmd,double lotti, double prezzo, double stopl
       ResetLastError();
 
       bool sent = OrderSend(Trade,Risultati);
-
-      Kia64TradeDiagnostic("Attempt "+IntegerToString(attempt+1)+
-                           "; filling="+IntegerToString((int)Trade.type_filling)+
-                           "; OrderSend="+string(sent ? "true" : "false")+
-                           "; retcode="+IntegerToString((int)Risultati.retcode)+
-                           "; comment="+Risultati.comment+
-                           "; last_error="+IntegerToString(GetLastError())+
-                           "; order="+IntegerToString((int)Risultati.order)+
-                           "; deal="+IntegerToString((int)Risultati.deal));
 
       // Retry with another supported mode only for unsupported filling mode.
       if(Risultati.retcode == 10030)
