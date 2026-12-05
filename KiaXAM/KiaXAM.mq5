@@ -1945,6 +1945,7 @@ void KiaXAMUpdateCycleObserver()
    if(KIA64_TRADE_DIAGNOSTICS != 1) return;
    int positions = 0;
    double lots = 0.0, floating = 0.0;
+   datetime oldestPositionTime = 0;
    for(int i=PositionsTotal()-1; i>=0; --i)
    {
       ulong ticket = PositionGetTicket(i);
@@ -1952,6 +1953,9 @@ void KiaXAMUpdateCycleObserver()
       if(PositionGetInteger(POSITION_MAGIC) != MagicNumber ||
          PositionGetString(POSITION_SYMBOL) != _Symbol) continue;
       positions++;
+      datetime positionOpenTime = (datetime)PositionGetInteger(POSITION_TIME);
+      if(oldestPositionTime == 0 || positionOpenTime < oldestPositionTime)
+         oldestPositionTime = positionOpenTime;
       lots += PositionGetDouble(POSITION_VOLUME);
       floating += PositionGetDouble(POSITION_PROFIT) + PositionGetDouble(POSITION_SWAP);
    }
@@ -1962,7 +1966,7 @@ void KiaXAMUpdateCycleObserver()
       if(!KiaXAMCycleWasOpen)
       {
          KiaXAMCycleWasOpen = true;
-         KiaXAMCycleStartTime = now;
+         KiaXAMCycleStartTime = (oldestPositionTime > 0 ? oldestPositionTime : now);
          KiaXAMCycleMaxPositions = positions;
          KiaXAMCycleMaxLots = lots;
          KiaXAMCycleMaxFloatingProfit = floating;
