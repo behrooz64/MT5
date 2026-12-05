@@ -2234,16 +2234,17 @@ void Kia64WriteSessionEvent(const datetime serverNow,const datetime utcNow,const
 
 void Kia64UpdateSessionEvents(const datetime utcNow,const datetime serverNow)
 {
+ string stateKey=Kia64SessionEventStateKey();
+ if(!MQLInfoInteger(MQL_TESTER)&&GlobalVariableCheck(stateKey))
+  Kia64SessionV2LastEventBar=(datetime)GlobalVariableGet(stateKey);
+ datetime latestClosedTime=iTime(_Symbol,PERIOD_M1,1);
+ if(latestClosedTime<=0||latestClosedTime<=Kia64SessionV2LastEventBar)return;
  MqlRates bars[];
  ArraySetAsSeries(bars,false);
  if(CopyRates(_Symbol,PERIOD_M1,1,2,bars)!=2)return;
  // CopyRates places the older requested bar first; bars[1] is the latest closed M1 bar.
  MqlRates previous=bars[0],closed=bars[1];
- if(closed.time<=0)return;
- string stateKey=Kia64SessionEventStateKey();
- if(!MQLInfoInteger(MQL_TESTER)&&GlobalVariableCheck(stateKey))
-  Kia64SessionV2LastEventBar=(datetime)GlobalVariableGet(stateKey);
- if(closed.time<=Kia64SessionV2LastEventBar)return;
+ if(closed.time<=0||closed.time!=latestClosedTime)return;
 
  for(int current=1;current<4;current++)
  {
