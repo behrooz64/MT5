@@ -1034,7 +1034,6 @@ for(int i=0;i<5;i++)
 
 void EliminaOrdiniFifo(int Magic,int cmd)
 {
-   KiaXAMLogCloseDiagnostic("GENERIC_CLOSE_FUNCTION","SIDE_"+IntegerToString(cmd),0.0,0.0);
 int Ticket[];
 ArrayResize(Ticket,PositionsTotal());
 
@@ -1067,7 +1066,6 @@ EliminaOrdini(Magic,cmd);
 
 void EliminaOrdiniFifo(int Magic)
 {
-   KiaXAMLogCloseDiagnostic("GENERIC_CLOSE_FUNCTION","ALL",0.0,0.0);
 int Ticket[];
 ArrayResize(Ticket,PositionsTotal());
 
@@ -1702,12 +1700,45 @@ void Kia64AppendCsvRow(string file_name, string row_type, string details)
 
 // One row per closing deal for this EA/symbol. Includes duration and realized points.
 #define KIAXAM_TRADE_PERFORMANCE_FILE "KiaXAM_TradePerformance.csv"
+
+// Persistent duplicate guard: closing deal tickets are unique in MT5 history.
+// Scan the closing_deal column so the guard survives terminal/EA restarts.
+bool KiaXAMClosingDealAlreadyLogged(ulong closingDeal)
+{
+   if(closingDeal == 0) return true;
+   int h = FileOpen(KIAXAM_TRADE_PERFORMANCE_FILE,
+                    FILE_READ|FILE_CSV|FILE_ANSI|FILE_SHARE_READ|FILE_SHARE_WRITE, ';');
+   if(h == INVALID_HANDLE) return false;
+
+   bool found = false;
+   while(!FileIsEnding(h))
+   {
+      string fields[15];
+      bool rowHasData = false;
+      for(int c=0; c<15; c++)
+      {
+         if(FileIsEnding(h)) break;
+         fields[c] = FileReadString(h);
+         if(fields[c] != "") rowHasData = true;
+      }
+      if(!rowHasData) break;
+      if(fields[5] == IntegerToString((long)closingDeal))
+      {
+         found = true;
+         break;
+      }
+   }
+   FileClose(h);
+   return found;
+}
+
 void KiaXAMLogClosedDeal(ulong closingDeal, string symbol, long magic)
 {
    if(closingDeal == 0 || !HistoryDealSelect(closingDeal)) return;
    if(symbol != _Symbol || magic != MagicNumber) return;
    long entryType = HistoryDealGetInteger(closingDeal, DEAL_ENTRY);
    if(entryType != DEAL_ENTRY_OUT && entryType != DEAL_ENTRY_OUT_BY && entryType != DEAL_ENTRY_INOUT) return;
+   if(KiaXAMClosingDealAlreadyLogged(closingDeal)) return;
 
    ulong positionId = (ulong)HistoryDealGetInteger(closingDeal, DEAL_POSITION_ID);
    datetime closeTime = (datetime)HistoryDealGetInteger(closingDeal, DEAL_TIME);
@@ -1742,11 +1773,13 @@ void KiaXAMLogClosedDeal(ulong closingDeal, string symbol, long magic)
    }
 
    double entryPrice = (entryVolume > 0.0) ? entryPriceVolume / entryVolume : 0.0;
+   double symbolPoint = SymbolInfoDouble(symbol, SYMBOL_POINT);
+   int symbolDigits = (int)SymbolInfoInteger(symbol, SYMBOL_DIGITS);
    double points = 0.0;
-   if(_Point > 0.0 && entryPrice > 0.0)
+   if(symbolPoint > 0.0 && entryPrice > 0.0)
    {
-      if(side == "BUY") points = (closePrice-entryPrice)/_Point;
-      else if(side == "SELL") points = (entryPrice-closePrice)/_Point;
+      if(side == "BUY") points = (closePrice-entryPrice)/symbolPoint;
+      else if(side == "SELL") points = (entryPrice-closePrice)/symbolPoint;
    }
    long duration = (openTime > 0 && closeTime >= openTime) ? (long)(closeTime-openTime) : -1;
    int h = FileOpen(KIAXAM_TRADE_PERFORMANCE_FILE, FILE_READ|FILE_WRITE|FILE_CSV|FILE_ANSI|FILE_SHARE_READ|FILE_SHARE_WRITE, ';');
@@ -1761,17 +1794,47 @@ void KiaXAMLogClosedDeal(ulong closingDeal, string symbol, long magic)
    FileWrite(h,TimeToString(closeTime,TIME_DATE|TIME_SECONDS),
       (openTime>0 ? TimeToString(openTime,TIME_DATE|TIME_SECONDS) : ""),symbol,IntegerToString((int)magic),
       IntegerToString((long)positionId),IntegerToString((long)closingDeal),side,
-      DoubleToString(entryPrice,_Digits),DoubleToString(closePrice,_Digits),DoubleToString(closeVolume,2),
+      DoubleToString(entryPrice,symbolDigits),DoubleToString(closePrice,symbolDigits),DoubleToString(closeVolume,2),
       IntegerToString((int)duration),DoubleToString((duration>=0 ? (double)duration/60.0 : 0.0),2),
       DoubleToString(points,1),DoubleToString(realized,2),(realized>0.0 ? "PROFIT" : (realized<0.0 ? "LOSS" : "BREAKEVEN")));
    FileFlush(h);
    FileClose(h);
 }
 
+bool Kia64PerformanceEventAlreadyLogged(string row_type, ulong dealTicket)
+{
+   if(dealTicket == 0) return false;
+   int h = FileOpen(KIA64_PERFORMANCE_FILE,
+                    FILE_READ|FILE_CSV|FILE_ANSI|FILE_SHARE_READ|FILE_SHARE_WRITE, ';');
+   if(h == INVALID_HANDLE) return false;
+
+   bool found = false;
+   while(!FileIsEnding(h))
+   {
+      string fields[14];
+      bool rowHasData = false;
+      for(int c=0; c<14; c++)
+      {
+         if(FileIsEnding(h)) break;
+         fields[c] = FileReadString(h);
+         if(fields[c] != "") rowHasData = true;
+      }
+      if(!rowHasData) break;
+      if(fields[1] == row_type && fields[2] == IntegerToString((long)dealTicket))
+      {
+         found = true;
+         break;
+      }
+   }
+   FileClose(h);
+   return found;
+}
+
 void Kia64AppendPerformanceRow(string row_type, ulong deal_ticket, datetime deal_time,
                                double volume, double price, double profit, double swap,
                                double commission, string details)
 {
+   if(Kia64PerformanceEventAlreadyLogged(row_type, deal_ticket)) return;
    int handle = FileOpen(KIA64_PERFORMANCE_FILE, FILE_READ|FILE_WRITE|FILE_CSV|FILE_ANSI|FILE_SHARE_READ|FILE_SHARE_WRITE, ';');
    if(handle == INVALID_HANDLE) return;
    if(FileSize(handle) == 0)
@@ -1822,7 +1885,8 @@ void OnTradeTransaction(const MqlTradeTransaction &trans, const MqlTradeRequest 
 {
    if(KIA64_TRADE_DIAGNOSTICS != 1) return;
 
-   if(trans.type == TRADE_TRANSACTION_REQUEST)
+   if(trans.type == TRADE_TRANSACTION_REQUEST &&
+      request.magic == MagicNumber && request.symbol == _Symbol)
    {
       bool failed = (result.retcode != TRADE_RETCODE_DONE &&
                      result.retcode != TRADE_RETCODE_PLACED &&
@@ -1841,7 +1905,7 @@ void OnTradeTransaction(const MqlTradeTransaction &trans, const MqlTradeRequest 
    {
       string deal_symbol = HistoryDealGetString(trans.deal, DEAL_SYMBOL);
       long deal_magic = HistoryDealGetInteger(trans.deal, DEAL_MAGIC);
-      if(deal_magic == MagicNumber)
+      if(deal_magic == MagicNumber && deal_symbol == _Symbol)
       {
          datetime deal_time = (datetime)HistoryDealGetInteger(trans.deal, DEAL_TIME);
          double volume = HistoryDealGetDouble(trans.deal, DEAL_VOLUME);
@@ -1881,6 +1945,7 @@ void KiaXAMUpdateCycleObserver()
    if(KIA64_TRADE_DIAGNOSTICS != 1) return;
    int positions = 0;
    double lots = 0.0, floating = 0.0;
+   datetime oldestPositionTime = 0;
    for(int i=PositionsTotal()-1; i>=0; --i)
    {
       ulong ticket = PositionGetTicket(i);
@@ -1888,6 +1953,9 @@ void KiaXAMUpdateCycleObserver()
       if(PositionGetInteger(POSITION_MAGIC) != MagicNumber ||
          PositionGetString(POSITION_SYMBOL) != _Symbol) continue;
       positions++;
+      datetime positionOpenTime = (datetime)PositionGetInteger(POSITION_TIME);
+      if(oldestPositionTime == 0 || positionOpenTime < oldestPositionTime)
+         oldestPositionTime = positionOpenTime;
       lots += PositionGetDouble(POSITION_VOLUME);
       floating += PositionGetDouble(POSITION_PROFIT) + PositionGetDouble(POSITION_SWAP);
    }
@@ -1898,7 +1966,7 @@ void KiaXAMUpdateCycleObserver()
       if(!KiaXAMCycleWasOpen)
       {
          KiaXAMCycleWasOpen = true;
-         KiaXAMCycleStartTime = now;
+         KiaXAMCycleStartTime = (oldestPositionTime > 0 ? oldestPositionTime : now);
          KiaXAMCycleMaxPositions = positions;
          KiaXAMCycleMaxLots = lots;
          KiaXAMCycleMaxFloatingProfit = floating;
@@ -1962,17 +2030,10 @@ void Kia64UpdateSessionObserver()
    datetime now = TimeCurrent();
    if(now <= 0) return;
 
-   MqlDateTime nowParts;
-   TimeToStruct(now, nowParts);
-   MqlDateTime hourParts = nowParts;
-   hourParts.min = 0;
-   hourParts.sec = 0;
-   datetime thisHour = StructToTime(hourParts);
-   if(thisHour == Kia64SessionLastSnapshotHour) return;
-   Kia64SessionLastSnapshotHour = thisHour;
-
    double equity = AccountInfoDouble(ACCOUNT_EQUITY);
    double balance = AccountInfoDouble(ACCOUNT_BALANCE);
+
+   // Track account-equity peaks/troughs on every tick, not only hourly snapshots.
    if(Kia64SessionPeakEquity <= 0.0 || equity > Kia64SessionPeakEquity)
       Kia64SessionPeakEquity = equity;
    double currentDD = MathMax(0.0, Kia64SessionPeakEquity - equity);
@@ -1981,6 +2042,13 @@ void Kia64UpdateSessionObserver()
    double maxDDPercent = (Kia64SessionPeakEquity > 0.0)
                          ? 100.0*Kia64SessionMaxEquityDrawdown/Kia64SessionPeakEquity : 0.0;
 
+   MqlDateTime nowParts;
+   TimeToStruct(now, nowParts);
+   MqlDateTime hourParts = nowParts;
+   hourParts.min = 0;
+   hourParts.sec = 0;
+   datetime thisHour = StructToTime(hourParts);
+   if(thisHour == Kia64SessionLastSnapshotHour) return;
    int sessionStartHour=0, sessionEndHour=0;
    string sessionName = Kia64SessionName(nowParts.hour, sessionStartHour, sessionEndHour);
    MqlDateTime startParts = nowParts;
@@ -2031,10 +2099,14 @@ void Kia64UpdateSessionObserver()
       floatingProfit += PositionGetDouble(POSITION_PROFIT) + PositionGetDouble(POSITION_SWAP);
    }
 
-   double spreadPoints = (_Point > 0.0) ? (Ask_ - Bid_)/_Point : 0.0;
+   MqlTick observerTick;
+   double spreadPoints = 0.0;
+   if(SymbolInfoTick(_Symbol, observerTick) && _Point > 0.0)
+      spreadPoints = (observerTick.ask - observerTick.bid)/_Point;
    int handle = FileOpen(KIA64_SESSION_FILE,
                          FILE_READ|FILE_WRITE|FILE_CSV|FILE_ANSI|FILE_SHARE_READ|FILE_SHARE_WRITE, ';');
    if(handle == INVALID_HANDLE) return;
+   Kia64SessionLastSnapshotHour = thisHour;
 
    if(FileSize(handle) == 0)
    {
@@ -2135,12 +2207,6 @@ int InvioOrdine(string simbolo,int cmd,double lotti, double prezzo, double stopl
       return -1;
    }
 
-   Kia64TradeDiagnostic("Request: symbol="+simbolo+
-                        "; side="+string(cmd==ORDER_TYPE_BUY ? "BUY" : "SELL")+
-                        "; volume="+DoubleToString(lotti,2)+
-                        "; filling_flags="+IntegerToString((int)fillingFlags)+
-                        "; execution="+IntegerToString((int)executionMode));
-
    for(int attempt=0; attempt<fillingCount; attempt++)
    {
       Trade.type_filling = fillingModes[attempt];
@@ -2148,15 +2214,6 @@ int InvioOrdine(string simbolo,int cmd,double lotti, double prezzo, double stopl
       ResetLastError();
 
       bool sent = OrderSend(Trade,Risultati);
-
-      Kia64TradeDiagnostic("Attempt "+IntegerToString(attempt+1)+
-                           "; filling="+IntegerToString((int)Trade.type_filling)+
-                           "; OrderSend="+string(sent ? "true" : "false")+
-                           "; retcode="+IntegerToString((int)Risultati.retcode)+
-                           "; comment="+Risultati.comment+
-                           "; last_error="+IntegerToString(GetLastError())+
-                           "; order="+IntegerToString((int)Risultati.order)+
-                           "; deal="+IntegerToString((int)Risultati.deal));
 
       // Retry with another supported mode only for unsupported filling mode.
       if(Risultati.retcode == 10030)
