@@ -13,15 +13,15 @@ input int    InpMarketSampleSeconds       = 5;
 input double InpTriggerRatio              = 0.382;
 input double InpTakeProfitRatio           = 0.618;
 input string InpOneCentObjectName         = "";     // Set only after One Cent identity is verified.
-input bool   InpLogAllObjects             = true;
 
 struct ObjectState
 {
    string   name;
    int      type;
    string   signature;
-   bool     seen;
-   long     first_seen_sequence;
+   bool     present;
+   bool     seen_current;
+   bool     ever_seen;
 };
 
 ObjectState g_states[];
@@ -105,8 +105,9 @@ int EnsureState(string name, int type)
    g_states[n].name = name;
    g_states[n].type = type;
    g_states[n].signature = "";
-   g_states[n].seen = false;
-   g_states[n].first_seen_sequence = g_scan_sequence;
+   g_states[n].present = false;
+   g_states[n].seen_current = false;
+   g_states[n].ever_seen = false;
    return n;
 }
 
@@ -135,7 +136,6 @@ string ObjectTypeName(int type)
       case OBJ_GANNFAN: return "GANNFAN";
       case OBJ_GANNGRID: return "GANNGRID";
       case OBJ_FIBO: return "FIBO";
-      case OBJ_FIB插: return "FIBO"; // Placeholder is replaced below if not supported by terminal compiler.
       case OBJ_FIBOTIMES: return "FIBOTIMES";
       case OBJ_FIBOFAN: return "FIBOFAN";
       case OBJ_FIBOARC: return "FIBOARC";
@@ -176,18 +176,11 @@ string BuildSignature(int type, datetime time1, double price1, datetime time2,
                       double price2, color obj_color, int arrow_code,
                       string description, long visibility)
 {
-   string sig = IntegerToString(type) + "|" +
-                IntegerToString((int)time1) + "|" + DoubleToString(price1, 10) + "|" +
-                IntegerToString((int)time2) + "|" + DoubleToString(price2, 10) + "|" +
-                IntegerToString((int)obj_color) + "|" + IntegerToString(arrow_code) + "|" +
-                description + "|" + IntegerToString((int)visibility);
-
-   if(type == OBJ_FIBO)
-   {
-      int levels = (int)ObjectGetInteger(0, ObjectName(0, 0, 0, -1), OBJPROP_LEVELS);
-      // The actual Fibonacci level data is appended by the caller's object-specific pass.
-   }
-   return sig;
+   return IntegerToString(type) + "|" +
+          IntegerToString((int)time1) + "|" + DoubleToString(price1, 10) + "|" +
+          IntegerToString((int)time2) + "|" + DoubleToString(price2, 10) + "|" +
+          IntegerToString((int)obj_color) + "|" + IntegerToString(arrow_code) + "|" +
+          description + "|" + IntegerToString((int)visibility);
 }
 
 void WriteObjectEvent(string event_type, string name, int type, datetime time1,
@@ -224,7 +217,7 @@ void WriteFiboSnapshot(string name, datetime time1, double price1, datetime time
 
    if(levels <= 0)
    {
-      string row = common + ",-1,,, " + DoubleToString(InpTriggerRatio, 6) + "," +
+      string row = common + ",-1,,," + DoubleToString(InpTriggerRatio, 6) + "," +
                    DoubleToString(InpTakeProfitRatio, 6);
       AppendCsv("Fibo_LevelSnapshots.csv", LevelSnapshotsHeader(), row);
       return;
@@ -245,7 +238,7 @@ void WriteFiboSnapshot(string name, datetime time1, double price1, datetime time
 void ScanChartObjects()
 {
    g_scan_sequence++;
-   for(int s=0; s<ArraySize(g_states); s++) g_states[s].seen = false;
+   for(int s=0; s<ArraySize(g_states); s++) g_states[s].seen_current = false;
 
    int total = ObjectsTotal(0, 0, -1);
    for(int i=0; i<total; i++)
@@ -279,9 +272,9 @@ void ScanChartObjects()
       if(state_index < 0) continue;
 
       string event_type = "";
-      if(g_states[state_index].signature == "")
+      if(!g_states[state_index].ever_seen)
          event_type = "CREATE";
-      else if(!g_states[state_index].seen)
+      else if(!g_states[state_index].present)
          event_type = "REAPPEAR";
       else if(g_states[state_index].signature != signature)
          event_type = "CHANGE";
@@ -295,18 +288,20 @@ void ScanChartObjects()
       }
 
       g_states[state_index].signature = signature;
-      g_states[state_index].seen = true;
+      g_states[state_index].present = true;
+      g_states[state_index].seen_current = true;
+      g_states[state_index].ever_seen = true;
    }
 
    for(int j=0; j<ArraySize(g_states); j++)
    {
-      if(!g_states[j].seen && g_states[j].signature != "")
+      if(!g_states[j].seen_current && g_states[j].present)
       {
-         // Log disappearance once, then retain the state so a later return is REAPPEAR.
+         // Retain the last signature so a later return can be classified as REAPPEAR.
          WriteObjectEvent("DISAPPEAR", g_states[j].name, g_states[j].type,
                           0, 0.0, 0, 0.0, clrNONE, 0, "", 0,
                           g_states[j].signature);
-         g_states[j].signature = "";
+         g_states[j].present = false;
       }
    }
 }
