@@ -41,11 +41,6 @@ string Csv(string value)
    return value;
 }
 
-string CsvNumber(double value, int digits=Digits)
-{
-   return DoubleToString(value, digits);
-}
-
 bool AppendCsv(string file_name, string header, string row)
 {
    int handle = FileOpen(file_name, FILE_READ|FILE_WRITE|FILE_TXT|FILE_ANSI|FILE_SHARE_READ|FILE_SHARE_WRITE);
@@ -114,8 +109,8 @@ int EnsureState(string name, int type)
 string ObjectClass(string name, int type)
 {
    if(type == OBJ_FIBO) return "FIBO";
-   if(name == "UpArrow") return "BUY_ARROW";
-   if(name == "DownArrow") return "SELL_ARROW";
+   if(type == OBJ_ARROW && name == "UpArrow") return "BUY_ARROW";
+   if(type == OBJ_ARROW && name == "DownArrow") return "SELL_ARROW";
    if(StringLen(InpOneCentObjectName) > 0 && name == InpOneCentObjectName)
       return "ONE_CENT";
    return "OTHER";
