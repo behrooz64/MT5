@@ -1,22 +1,31 @@
 # AMarkets Trade Journal
 
-This folder contains the structured archive and analysis project for AMarkets Daily Confirmation reports.
+آرشیو گزارش‌های Daily Confirmation بروکر AMarkets با دسترسی زمانی روزانه، هفتگی و ماهانه.
 
-## Purpose
-- Preserve daily account summaries and trading activity records.
-- Separate raw report data from calculated analysis.
-- Support daily, weekly, and monthly performance reviews.
+## روش دسته‌بندی
+- گزارش روزانه: `Reports/YYYY/MM/DD.md`
+- نمای هفتگی: `Weekly/YYYY/Www.md` بر اساس شماره هفته ISO
+- نمای ماهانه: `Monthly/YYYY-MM.md`
+- فهرست کل روزها و شاخص‌های عددی: `Data/Daily-Summary.csv`
 
-## Planned structure
-- `Reports/YYYY/MM/`: source daily confirmation reports.
-- `Data/Daily-Summary.csv`: one normalized summary row per report.
-- `Data/Deals.csv`: deal-level records extracted from source reports.
-- `Data/Orders.csv`: order-level records extracted from source reports.
-- `Documentation/`: schema, methodology, and project notes.
-- `Google-Sheets/`: import-ready templates.
+هر گزارش روزانه یک رکورد مستقل دارد. فایل‌های هفتگی و ماهانه فقط نمای تجمیعی و لینک به گزارش‌های روزانه‌اند؛ داده روزانه مرجع اصلی باقی می‌ماند.
 
-## Data integrity
-Only values extracted from the original broker reports should be recorded as raw data. Calculated metrics must be identified as calculations. Missing source rows must never be fabricated.
+## چرخه ثبت روزانه
+1. دریافت Daily Confirmation از Gmail.
+2. ثبت نسخه روزانه در مسیر تاریخ مربوط.
+3. افزودن یک ردیف به Daily-Summary.csv.
+4. به‌روزرسانی نمای هفته و ماه.
+5. کنترل تطبیق اعداد و مشخص‌کردن مواردی که از ایمیل قابل استخراج نیستند.
 
-## Initial report
-The first report queued for documentation is the AMarkets Daily Confirmation dated 2026-12-08. Detailed source rows will be added only after extraction and verification.
+## قواعد داده
+- ساعت‌ها با همان ساعت درج‌شده در گزارش بروکر ثبت می‌شوند؛ منطقه زمانی حدس زده نمی‌شود.
+- برداشت/واریز از سود و زیان معاملات جدا نگه داشته می‌شود.
+- تعداد Dealهای خروجی معادل تعداد معاملات مستقل فرض نمی‌شود؛ خروج‌های پله‌ای و partial close ممکن است وجود داشته باشند.
+- داده خام حدس زده یا بازسازی نمی‌شود.
+
+## دسترسی سریع
+- [گزارش روزانه 2026-12-08](Reports/2026/12/08.md)
+- [نمای هفته 2026-W50](Weekly/2026/W50.md)
+- [نمای ماه دسامبر 2026](Monthly/2026-12.md)
+- [داده خلاصه همه روزها](Data/Daily-Summary.csv)
+- [قواعد آرشیو](Documentation/Archive-Convention.md)
