@@ -1,2 +1,3 @@
 date,iso_year,iso_week,month,account_id,currency,symbol,previous_balance,closed_trade_pl,deposit_withdrawal,total_change,balance,equity,floating_pl,entry_deals,exit_deals,entry_volume_lots,exit_volume_lots,winning_exit_deals,losing_exit_deals,breakeven_exit_deals,exit_win_rate_pct,positive_exit_pl,negative_exit_pl,commission,fees,swap,source
 2026-12-08,2026,50,2026-12,3886273,USD,Nasdaq100,473.56,42.49,-30.00,12.49,486.05,486.05,0.00,132,132,8.55,8.55,95,34,3,72.0,76.58,-34.09,0.00,0.00,0.00,AMarkets Daily Confirmation email 2026-12-08
+2026-12-09,2026,50,2026-12,3886273,USD,Nasdaq100,486.05,65.05,-40.00,25.05,511.10,511.10,0.00,153,153,9.53,9.53,106,45,2,69.3,104.86,-39.81,0.00,0.00,0.00,AMarkets Daily Confirmation email 2026-12-09
