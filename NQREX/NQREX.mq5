@@ -552,9 +552,9 @@ bool MG_OpenLevel(int requestedDirection)
       Print("Manual Grid: a Hedging account is required. Netting accounts are not supported.");
       return false;
    }
-   if(MG_MagicNumber==0 || MG_MagicNumber==(ulong)MagicNumber)
+   if(MG_MagicNumber==0 || MathAbs((double)MG_MagicNumber-(double)MagicNumber)<=10.0)
    {
-      Print("Manual Grid: its Magic Number must be non-zero and different from the main EA Magic Number.");
+      Print("Manual Grid: its Magic Number must be non-zero and outside the main EA Magic Number +/- 10 range.");
       return false;
    }
 
@@ -569,7 +569,9 @@ bool MG_OpenLevel(int requestedDirection)
 
    double requestedLot=(count==0 ? MG_InitialLot : largestLot*2.0);
    double volume=MG_NormalizeVolume(requestedLot);
-   if(!MG_ValidVolume(volume))
+   double volumeStep=SymbolInfoDouble(_Symbol,SYMBOL_VOLUME_STEP);
+   if(!MG_ValidVolume(volume) || volumeStep<=0.0 ||
+      MathAbs(volume-requestedLot)>MathMax(1e-8,volumeStep*1e-6))
    {
       Print("Manual Grid: requested volume is outside the symbol limits or is not aligned to the volume step. Requested=",DoubleToString(requestedLot,8));
       return false;
