@@ -5766,10 +5766,10 @@ void NQCreatePanel()
    int panelW=(int)MathRound(320.0*NQPanelEffectiveScale);
    int panelH=(int)MathRound(504.0*NQPanelEffectiveScale);
 
-   // Preserve the existing horizontal mapping and near-identical vertical scale.
-   // The added canvas height is reserved for the Manual Grid card and lower controls.
+   // Preserve the original layout scale exactly; only the panel background grows.
+   // Existing labels/cards retain their prior coordinates and vertical sizing.
    NQPanelScaleX=(double)panelW/420.0;
-   NQPanelScaleY=(double)panelH/612.0;
+   NQPanelScaleY=(double)MathRound(424.0*NQPanelEffectiveScale)/516.0;
    // Match font scaling to the tighter of the two mapped layout axes.
    // This keeps text proportional to the actual available card/row dimensions.
    NQPanelFontScale=MathMin(NQPanelScaleX,NQPanelScaleY);
