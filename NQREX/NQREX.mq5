@@ -567,9 +567,23 @@ bool MG_OpenLevel(int requestedDirection)
       return false;
    }
 
-   double requestedLot=(count==0 ? MG_InitialLot : largestLot*2.0);
-   double volume=MG_NormalizeVolume(requestedLot);
+   double requestedLot=MG_InitialLot;
    double volumeStep=SymbolInfoDouble(_Symbol,SYMBOL_VOLUME_STEP);
+   if(count>0)
+   {
+      string incrementText=ObjectGetString(0,"MG_INCREMENT_EDIT",OBJPROP_TEXT);
+      double incrementLot=StringToDouble(incrementText);
+      double normalizedIncrement=MG_NormalizeVolume(incrementLot);
+      if(volumeStep<=0.0 || incrementLot<=0.0 ||
+         MathAbs(normalizedIncrement-incrementLot)>MathMax(1e-8,volumeStep*1e-6))
+      {
+         Print("Manual Grid: lot increase must be a positive value aligned to the symbol volume step.");
+         return false;
+      }
+      requestedLot=largestLot+incrementLot;
+   }
+
+   double volume=MG_NormalizeVolume(requestedLot);
    if(!MG_ValidVolume(volume) || volumeStep<=0.0 ||
       MathAbs(volume-requestedLot)>MathMax(1e-8,volumeStep*1e-6))
    {
@@ -786,6 +800,38 @@ void MG_CreateButtons()
    MG_CreateButton(MG_BUY_BUTTON,"START BUY",18,C'34,112,78');
    MG_CreateButton(MG_SELL_BUTTON,"START SELL",50,C'142,47,62');
    MG_CreateButton(MG_CLOSE_BUTTON,"CLOSE MANUAL GRID",82,C'70,70,78');
+
+   // Editable fixed lot increase used only for subsequent Manual Grid levels.
+   if(ObjectFind(0,"MG_INCREMENT_LABEL")>=0) ObjectDelete(0,"MG_INCREMENT_LABEL");
+   ObjectCreate(0,"MG_INCREMENT_LABEL",OBJ_LABEL,0,0,0);
+   ObjectSetInteger(0,"MG_INCREMENT_LABEL",OBJPROP_CORNER,CORNER_RIGHT_LOWER);
+   ObjectSetInteger(0,"MG_INCREMENT_LABEL",OBJPROP_XDISTANCE,18);
+   ObjectSetInteger(0,"MG_INCREMENT_LABEL",OBJPROP_YDISTANCE,114);
+   ObjectSetString(0,"MG_INCREMENT_LABEL",OBJPROP_TEXT,"LOT INCREASE / LEVEL");
+   ObjectSetString(0,"MG_INCREMENT_LABEL",OBJPROP_FONT,"Tahoma");
+   ObjectSetInteger(0,"MG_INCREMENT_LABEL",OBJPROP_FONTSIZE,8);
+   ObjectSetInteger(0,"MG_INCREMENT_LABEL",OBJPROP_COLOR,clrWhite);
+   ObjectSetInteger(0,"MG_INCREMENT_LABEL",OBJPROP_SELECTABLE,false);
+   ObjectSetInteger(0,"MG_INCREMENT_LABEL",OBJPROP_HIDDEN,true);
+
+   if(ObjectFind(0,"MG_INCREMENT_EDIT")>=0) ObjectDelete(0,"MG_INCREMENT_EDIT");
+   ObjectCreate(0,"MG_INCREMENT_EDIT",OBJ_EDIT,0,0,0);
+   ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_CORNER,CORNER_RIGHT_LOWER);
+   ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_XDISTANCE,18);
+   ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_YDISTANCE,132);
+   ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_XSIZE,158);
+   ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_YSIZE,22);
+   ObjectSetString(0,"MG_INCREMENT_EDIT",OBJPROP_TEXT,"0.02");
+   ObjectSetString(0,"MG_INCREMENT_EDIT",OBJPROP_FONT,"Tahoma");
+   ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_FONTSIZE,9);
+   ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_COLOR,clrBlack);
+   ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_BGCOLOR,clrWhite);
+   ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_BORDER_COLOR,clrSilver);
+   ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_ALIGN,ALIGN_CENTER);
+   ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_READONLY,false);
+   ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_SELECTABLE,true);
+   ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_HIDDEN,true);
+   ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_ZORDER,1002);
    ChartRedraw(0);
 }
 
