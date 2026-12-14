@@ -773,30 +773,7 @@ void MG_CloseGrid()
    if(failures==0) Print("Manual Grid: close request completed for matching manual-grid positions only.");
 }
 
-bool MG_CreateButton(string name,string caption,int y,color background)
-{
-   if(ObjectFind(0,name)>=0) ObjectDelete(0,name);
-   if(!ObjectCreate(0,name,OBJ_BUTTON,0,0,0)) return false;
-   ObjectSetInteger(0,name,OBJPROP_CORNER,CORNER_RIGHT_LOWER);
-   ObjectSetInteger(0,name,OBJPROP_XDISTANCE,18);
-   ObjectSetInteger(0,name,OBJPROP_YDISTANCE,y);
-   ObjectSetInteger(0,name,OBJPROP_XSIZE,158);
-   ObjectSetInteger(0,name,OBJPROP_YSIZE,27);
-   ObjectSetString(0,name,OBJPROP_TEXT,caption);
-   ObjectSetString(0,name,OBJPROP_FONT,"Tahoma");
-   ObjectSetInteger(0,name,OBJPROP_FONTSIZE,9);
-   ObjectSetInteger(0,name,OBJPROP_COLOR,clrWhite);
-   ObjectSetInteger(0,name,OBJPROP_BGCOLOR,background);
-   ObjectSetInteger(0,name,OBJPROP_BORDER_COLOR,background);
-   ObjectSetInteger(0,name,OBJPROP_STATE,false);
-   ObjectSetInteger(0,name,OBJPROP_BACK,false);
-   ObjectSetInteger(0,name,OBJPROP_SELECTABLE,true);
-   ObjectSetInteger(0,name,OBJPROP_HIDDEN,true);
-   ObjectSetInteger(0,name,OBJPROP_ZORDER,1001);
-   return true;
-}
-
-void MG_DeletePanelControls()
+remove obsolete detached button helpervoid MG_DeletePanelControls()
 {
    if(ObjectFind(0,"MG_INCREMENT_EDIT")>=0)
    {
@@ -999,8 +976,6 @@ TakeTargetSell = TakeTarget;
 
 // Start the responsive panel watcher only after successful initialization.
    EventSetTimer(2);
-#ifdef NQREX_MANUAL_GRID_ENABLED
-#endif
 //---
    return(INIT_SUCCEEDED);
   }
@@ -5245,13 +5220,17 @@ void NQFitPanelText()
       NQFitLabelToBox(accountValues[i],NQScaleFont(7),5,accountColW,MathMax(8,NQScaleY(16)));
    }
 
-   string buttons[3]={"NQ_Play","NQ_Pause","NQ_CloseAll"};
-   for(int i=0;i<3;i++)
+   NQFitLabelToBox("MG_CARD_TITLE",NQScaleFont(6),5,NQScaleX(180),shortH);
+   NQFitLabelToBox("MG_INCREMENT_LABEL",NQScaleFont(5),5,NQScaleX(190),shortH);
+   string buttons[6]={"NQ_Play","NQ_Pause","NQ_CloseAll",
+                      "MG_START_BUY","MG_START_SELL","MG_CLOSE_GRID"};
+   for(int i=0;i<6;i++)
    {
       if(ObjectFind(0,buttons[i])<0) continue;
       int buttonW=(int)ObjectGetInteger(0,buttons[i],OBJPROP_XSIZE);
       int buttonH=(int)ObjectGetInteger(0,buttons[i],OBJPROP_YSIZE);
-      NQFitLabelToBox(buttons[i],NQScaleFont(7),5,
+      int preferred=(StringFind(buttons[i],"MG_")==0 ? NQScaleFont(6) : NQScaleFont(7));
+      NQFitLabelToBox(buttons[i],preferred,5,
                       MathMax(1,buttonW-NQScaleX(10)),MathMax(1,buttonH-NQScaleY(6)));
    }
    NQFitLabelToBox("NQ_FooterCaption",NQScaleFont(6),5,panelW*2/3,shortH);
