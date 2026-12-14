@@ -493,12 +493,15 @@ input ulong  MG_MagicNumber = 839801;    // Must remain different from the EA Ma
 CTrade MG_Trade;
 double MG_InternalProfit = 0.0;
 string MG_IncrementText = "0.02";
+double MG_CurrentInitialLot = 0.01;
 
 #define MG_BUY_BUTTON   "MG_START_BUY"
 #define MG_SELL_BUTTON  "MG_START_SELL"
 #define MG_CLOSE_BUTTON "MG_CLOSE_GRID"
 #define MG_INCREMENT_MINUS_BUTTON "MG_INCREMENT_MINUS"
 #define MG_INCREMENT_PLUS_BUTTON  "MG_INCREMENT_PLUS"
+#define MG_STARTLOT_MINUS_BUTTON "MG_STARTLOT_MINUS"
+#define MG_STARTLOT_PLUS_BUTTON  "MG_STARTLOT_PLUS"
 
 bool MG_IsHedgingAccount()
 {
@@ -548,6 +551,36 @@ bool MG_ValidVolume(double volume)
    return (MathAbs(aligned-volume)<=MathMax(1e-8,step*1e-6));
 }
 
+string MG_StartLotStorageKey()
+{
+   uint symbolHash=2166136261;
+   for(int i=0;i<StringLen(_Symbol);i++) symbolHash=(symbolHash^(uint)StringGetCharacter(_Symbol,i))*16777619;
+   string login=LongToString(AccountInfoInteger(ACCOUNT_LOGIN));
+   string magic=IntegerToString((int)(MG_MagicNumber%2147483647));
+   return "NQMG_START_"+login+"_"+magic+"_"+IntegerToString((int)symbolHash);
+}
+int MG_VolumeDigits()
+{
+   double step=SymbolInfoDouble(_Symbol,SYMBOL_VOLUME_STEP); int digits=0;
+   while(digits<8 && MathAbs(step-MathRound(step))>1e-8){step*=10.0;digits++;}
+   return digits;
+}
+void MG_InitializeStartLot()
+{
+   MG_CurrentInitialLot=MG_InitialLot; string key=MG_StartLotStorageKey();
+   if(GlobalVariableCheck(key)){double saved=GlobalVariableGet(key);if(MG_ValidVolume(saved))MG_CurrentInitialLot=saved;else Print("Manual Grid: saved START LOT is invalid for this symbol; using the input default.");}
+}
+bool MG_AdjustStartLot(int adjustment)
+{
+   if(adjustment==0)return false; double step=SymbolInfoDouble(_Symbol,SYMBOL_VOLUME_STEP);
+   if(step<=0.0||!MG_ValidVolume(MG_CurrentInitialLot)){Print("Manual Grid: START LOT is invalid or incompatible with the symbol volume step.");return false;}
+   double requested=MG_CurrentInitialLot+(adjustment*step); double candidate=MG_NormalizeVolume(requested);
+   if(!MG_ValidVolume(candidate)||MathAbs(candidate-requested)>MathMax(1e-8,step*1e-6)){Print("Manual Grid: START LOT cannot be changed beyond the broker volume limits.");return false;}
+   ResetLastError(); if(GlobalVariableSet(MG_StartLotStorageKey(),candidate)==0){Print("Manual Grid: failed to persist START LOT. Error=",GetLastError());return false;}
+   MG_CurrentInitialLot=candidate;
+   if(ObjectFind(0,"MG_STARTLOT_EDIT")>=0)ObjectSetString(0,"MG_STARTLOT_EDIT",OBJPROP_TEXT,DoubleToString(candidate,MG_VolumeDigits()));
+   ChartRedraw(0);return true;
+}
 bool MG_AdjustIncrement(int adjustment)
 {
    if(adjustment==0) return false;
@@ -610,7 +643,7 @@ bool MG_OpenLevel(int requestedDirection)
       return false;
    }
 
-   double requestedLot=MG_InitialLot;
+   double requestedLot=MG_CurrentInitialLot;
    double volumeStep=SymbolInfoDouble(_Symbol,SYMBOL_VOLUME_STEP);
    if(count>0)
    {
@@ -827,6 +860,10 @@ void MG_DeletePanelControls()
    ObjectDelete(0,MG_CLOSE_BUTTON);
    ObjectDelete(0,MG_INCREMENT_MINUS_BUTTON);
    ObjectDelete(0,MG_INCREMENT_PLUS_BUTTON);
+   ObjectDelete(0,MG_STARTLOT_MINUS_BUTTON);
+   ObjectDelete(0,MG_STARTLOT_PLUS_BUTTON);
+   ObjectDelete(0,"MG_STARTLOT_LABEL");
+   ObjectDelete(0,"MG_STARTLOT_EDIT");
    ObjectDelete(0,"MG_CARD_BG");
    ObjectDelete(0,"MG_CARD_ACCENT");
    ObjectDelete(0,"MG_CARD_TITLE");
@@ -840,32 +877,43 @@ void MG_CreatePanelCard(int x,int y,int w,int h)
    NQCreateRect("MG_CARD_BG",x,y,w,h,NQ_CARD,NQ_BORDER);
    NQCreateRect("MG_CARD_ACCENT",x,y,w,MathMax(1,NQScaleY(2)),NQ_PURPLE,NQ_PURPLE);
    ObjectSetInteger(0,"MG_CARD_ACCENT",OBJPROP_ZORDER,2);
-   NQCreateLabel("MG_CARD_TITLE",x+NQScaleX(12),y+NQScaleY(7),
-                 "MANUAL GRID",NQScaleFont(6),NQ_PURPLE,true);
-
-   int gap=NQScaleX(6);
-   int buttonY=y+NQScaleY(25);
-   int buttonH=MathMax(18,NQScaleY(22));
+   NQCreateLabel("MG_CARD_TITLE",x+NQScaleX(12),y+NQScaleY(7),"MANUAL GRID",NQScaleFont(6),NQ_PURPLE,true);
+   int gap=NQScaleX(6),buttonY=y+NQScaleY(25),buttonH=MathMax(18,NQScaleY(22));
    int buttonW=MathMax(1,(w-2*gap)/3);
-   NQCreateButton(MG_BUY_BUTTON,x,buttonY,buttonW,buttonH,"START BUY",
-                  clrWhite,C'24,78,55',C'24,78,55',NQScaleFont(6));
-   NQCreateButton(MG_SELL_BUTTON,x+buttonW+gap,buttonY,buttonW,buttonH,"START SELL",
-                  clrWhite,C'99,33,43',C'99,33,43',NQScaleFont(6));
-   NQCreateButton(MG_CLOSE_BUTTON,x+2*(buttonW+gap),buttonY,
-                  w-2*(buttonW+gap),buttonH,"CLOSE GRID",
-                  clrWhite,C'49,49,55',C'49,49,55',NQScaleFont(5));
-
-   NQCreateLabel("MG_INCREMENT_LABEL",x+NQScaleX(12),y+NQScaleY(56),
-                 "LOT INCREASE / LEVEL",NQScaleFont(5),NQ_MUTED,false);
+   NQCreateButton(MG_BUY_BUTTON,x,buttonY,buttonW,buttonH,"START BUY",clrWhite,C'24,78,55',C'24,78,55',NQScaleFont(6));
+   NQCreateButton(MG_SELL_BUTTON,x+buttonW+gap,buttonY,buttonW,buttonH,"START SELL",clrWhite,C'99,33,43',C'99,33,43',NQScaleFont(6));
+   NQCreateButton(MG_CLOSE_BUTTON,x+2*(buttonW+gap),buttonY,w-2*(buttonW+gap),buttonH,"CLOSE GRID",clrWhite,C'49,49,55',C'49,49,55',NQScaleFont(5));
+   int editW=NQScaleX(60),editH=MathMax(18,NQScaleY(20)),stepButtonW=NQScaleX(15),stepGap=NQScaleX(3);
+   int controlsW=editW+2*stepButtonW+2*stepGap,controlsY=y+NQScaleY(59);
+   int leftControlsX=x+NQScaleX(12),rightControlsX=x+w-NQScaleX(12)-controlsW;
+   NQCreateLabel("MG_STARTLOT_LABEL",x+NQScaleX(12),y+NQScaleY(47),"START LOT",NQScaleFont(5),NQ_MUTED,false);
+   NQCreateRightLabel("MG_INCREMENT_LABEL",x+w-NQScaleX(12),y+NQScaleY(47),"LOT INCREASE / LEVEL",NQScaleFont(5),NQ_MUTED,false);
+   if(ObjectCreate(0,"MG_STARTLOT_EDIT",OBJ_EDIT,0,0,0))
+   {
+      ObjectSetInteger(0,"MG_STARTLOT_EDIT",OBJPROP_CORNER,CORNER_LEFT_UPPER);
+      ObjectSetInteger(0,"MG_STARTLOT_EDIT",OBJPROP_XDISTANCE,leftControlsX+stepButtonW+stepGap);
+      ObjectSetInteger(0,"MG_STARTLOT_EDIT",OBJPROP_YDISTANCE,controlsY);
+      ObjectSetInteger(0,"MG_STARTLOT_EDIT",OBJPROP_XSIZE,editW);
+      ObjectSetInteger(0,"MG_STARTLOT_EDIT",OBJPROP_YSIZE,editH);
+      ObjectSetString(0,"MG_STARTLOT_EDIT",OBJPROP_TEXT,DoubleToString(MG_CurrentInitialLot,MG_VolumeDigits()));
+      ObjectSetString(0,"MG_STARTLOT_EDIT",OBJPROP_FONT,"Tahoma");
+      ObjectSetInteger(0,"MG_STARTLOT_EDIT",OBJPROP_FONTSIZE,NQScaleFont(7));
+      ObjectSetInteger(0,"MG_STARTLOT_EDIT",OBJPROP_COLOR,clrBlack);
+      ObjectSetInteger(0,"MG_STARTLOT_EDIT",OBJPROP_BGCOLOR,clrWhite);
+      ObjectSetInteger(0,"MG_STARTLOT_EDIT",OBJPROP_BORDER_COLOR,clrSilver);
+      ObjectSetInteger(0,"MG_STARTLOT_EDIT",OBJPROP_ALIGN,ALIGN_CENTER);
+      ObjectSetInteger(0,"MG_STARTLOT_EDIT",OBJPROP_READONLY,true);
+      ObjectSetInteger(0,"MG_STARTLOT_EDIT",OBJPROP_SELECTABLE,false);
+      ObjectSetInteger(0,"MG_STARTLOT_EDIT",OBJPROP_HIDDEN,true);
+      ObjectSetInteger(0,"MG_STARTLOT_EDIT",OBJPROP_BACK,false);
+      ObjectSetInteger(0,"MG_STARTLOT_EDIT",OBJPROP_ZORDER,1002);
+      NQCreateButton(MG_STARTLOT_MINUS_BUTTON,leftControlsX,controlsY,stepButtonW,editH,"-",clrWhite,C'62,55,78',C'62,55,78',NQScaleFont(7));
+      NQCreateButton(MG_STARTLOT_PLUS_BUTTON,leftControlsX+stepButtonW+stepGap+editW+stepGap,controlsY,stepButtonW,editH,"+",clrWhite,C'62,55,78',C'62,55,78',NQScaleFont(7));
+   }
    if(ObjectCreate(0,"MG_INCREMENT_EDIT",OBJ_EDIT,0,0,0))
    {
-      int editW=NQScaleX(60), editH=MathMax(18,NQScaleY(20));
-      int stepButtonW=NQScaleX(15), stepGap=NQScaleX(3);
-      int controlsW=editW+2*stepButtonW+2*stepGap;
-      int controlsX=x+w-NQScaleX(12)-controlsW;
-      int controlsY=y+NQScaleY(52);
       ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_CORNER,CORNER_LEFT_UPPER);
-      ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_XDISTANCE,controlsX+stepButtonW+stepGap);
+      ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_XDISTANCE,rightControlsX+stepButtonW+stepGap);
       ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_YDISTANCE,controlsY);
       ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_XSIZE,editW);
       ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_YSIZE,editH);
@@ -881,11 +929,8 @@ void MG_CreatePanelCard(int x,int y,int w,int h)
       ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_HIDDEN,true);
       ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_BACK,false);
       ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_ZORDER,1002);
-      NQCreateButton(MG_INCREMENT_MINUS_BUTTON,controlsX,controlsY,
-                     stepButtonW,editH,"-",clrWhite,C'62,55,78',C'62,55,78',NQScaleFont(7));
-      NQCreateButton(MG_INCREMENT_PLUS_BUTTON,
-                     controlsX+stepButtonW+stepGap+editW+stepGap,controlsY,
-                     stepButtonW,editH,"+",clrWhite,C'62,55,78',C'62,55,78',NQScaleFont(7));
+      NQCreateButton(MG_INCREMENT_MINUS_BUTTON,rightControlsX,controlsY,stepButtonW,editH,"-",clrWhite,C'62,55,78',C'62,55,78',NQScaleFont(7));
+      NQCreateButton(MG_INCREMENT_PLUS_BUTTON,rightControlsX+stepButtonW+stepGap+editW+stepGap,controlsY,stepButtonW,editH,"+",clrWhite,C'62,55,78',C'62,55,78',NQScaleFont(7));
    }
    ChartRedraw(0);
 }
@@ -926,6 +971,16 @@ void MG_HandleChartEvent(const int id,const string &sparam)
    {
       ObjectSetInteger(0,MG_INCREMENT_PLUS_BUTTON,OBJPROP_STATE,false);
       MG_AdjustIncrement(1);
+   }
+   else if(sparam==MG_STARTLOT_MINUS_BUTTON)
+   {
+      ObjectSetInteger(0,MG_STARTLOT_MINUS_BUTTON,OBJPROP_STATE,false);
+      MG_AdjustStartLot(-1);
+   }
+   else if(sparam==MG_STARTLOT_PLUS_BUTTON)
+   {
+      ObjectSetInteger(0,MG_STARTLOT_PLUS_BUTTON,OBJPROP_STATE,false);
+      MG_AdjustStartLot(1);
    }
 }
 
@@ -988,6 +1043,9 @@ int OnInit()
      NQREXInitializeProtection();
 //=================================================================================  
 m_trade.SetExpertMagicNumber(MagicNumber);
+#ifdef NQREX_MANUAL_GRID_ENABLED
+   MG_InitializeStartLot();
+#endif
 // Use the filling policy reported by the active chart symbol for CTrade operations.
 m_trade.SetTypeFillingBySymbol(_Symbol);
 
@@ -1075,18 +1133,19 @@ void OnChartEvent(const int id,
    // Consistent hover feedback for PLAY, PAUSE and CLOSE ALL.
    if(id == CHARTEVENT_MOUSE_MOVE)
    {
-      string buttonNames[11]={"NQ_ZoomIn","NQ_ZoomOut","NQ_Minimize","NQ_Play","NQ_Pause","NQ_CloseAll",
+      string buttonNames[13]={"NQ_ZoomIn","NQ_ZoomOut","NQ_Minimize","NQ_Play","NQ_Pause","NQ_CloseAll",
                               MG_BUY_BUTTON,MG_SELL_BUTTON,MG_CLOSE_BUTTON,
-                              MG_INCREMENT_MINUS_BUTTON,MG_INCREMENT_PLUS_BUTTON};
-      color normalColors[11]={C'48,43,62',C'48,43,62',C'48,43,62',C'34,112,78',C'151,105,35',C'142,47,62',
-                              C'24,78,55',C'99,33,43',C'49,49,55',C'62,55,78',C'62,55,78'};
-      color hoverColors[11]={C'91,70,135',C'91,70,135',C'91,70,135',C'45,145,100',C'185,130,45',C'180,65,80',
-                             C'43,105,78',C'130,56,66',C'78,70,91',C'104,88,133',C'104,88,133'};
+                              MG_INCREMENT_MINUS_BUTTON,MG_INCREMENT_PLUS_BUTTON,
+                              MG_STARTLOT_MINUS_BUTTON,MG_STARTLOT_PLUS_BUTTON};
+      color normalColors[13]={C'48,43,62',C'48,43,62',C'48,43,62',C'34,112,78',C'151,105,35',C'142,47,62',
+                              C'24,78,55',C'99,33,43',C'49,49,55',C'62,55,78',C'62,55,78',C'62,55,78',C'62,55,78'};
+      color hoverColors[13]={C'91,70,135',C'91,70,135',C'91,70,135',C'45,145,100',C'185,130,45',C'180,65,80',
+                             C'43,105,78',C'130,56,66',C'78,70,91',C'104,88,133',C'104,88,133',C'104,88,133',C'104,88,133'};
       int mouseX=(int)lparam;
       int mouseY=(int)dparam;
       bool changed=false;
 
-      for(int i=0;i<11;i++)
+      for(int i=0;i<13;i++)
       {
          if(ObjectFind(0,buttonNames[i]) < 0)
             continue;
@@ -5289,6 +5348,7 @@ void NQFitPanelText()
 
    NQFitLabelToBox("MG_CARD_TITLE",NQScaleFont(6),5,NQScaleX(180),shortH);
    NQFitLabelToBox("MG_INCREMENT_LABEL",NQScaleFont(5),5,NQScaleX(190),shortH);
+    NQFitLabelToBox("MG_STARTLOT_LABEL",NQScaleFont(5),5,NQScaleX(100),shortH);
    string buttons[6]={"NQ_Play","NQ_Pause","NQ_CloseAll",
                       "MG_START_BUY","MG_START_SELL","MG_CLOSE_GRID"};
    for(int i=0;i<6;i++)
