@@ -631,6 +631,103 @@ double MG_TotalProfit()
    return total;
 }
 
+#define MG_TP_DISTANCE_POINTS 500.0
+
+void MG_DeleteTakeProfitLines()
+{
+   if(ObjectFind(0,"MG_TP_BUY")>=0) ObjectDelete(0,"MG_TP_BUY");
+   if(ObjectFind(0,"MG_TP_SELL")>=0) ObjectDelete(0,"MG_TP_SELL");
+}
+
+void MG_UpdateTakeProfit()
+{
+   if(!MG_IsHedgingAccount())
+   {
+      MG_DeleteTakeProfitLines();
+      return;
+   }
+
+   double weightedPrice=0.0;
+   double totalVolume=0.0;
+   int direction=0;
+   bool mixedDirections=false;
+
+   for(int i=PositionsTotal()-1;i>=0;i--)
+   {
+      ulong ticket=PositionGetTicket(i);
+      if(ticket==0) continue;
+      if(PositionGetString(POSITION_SYMBOL)!=_Symbol) continue;
+      if((ulong)PositionGetInteger(POSITION_MAGIC)!=MG_MagicNumber) continue;
+
+      ENUM_POSITION_TYPE type=(ENUM_POSITION_TYPE)PositionGetInteger(POSITION_TYPE);
+      int currentDirection=(type==POSITION_TYPE_BUY ? 1 : (type==POSITION_TYPE_SELL ? -1 : 0));
+      if(currentDirection==0) continue;
+      if(direction!=0 && direction!=currentDirection)
+      {
+         mixedDirections=true;
+         break;
+      }
+
+      direction=currentDirection;
+      double volume=PositionGetDouble(POSITION_VOLUME);
+      weightedPrice+=PositionGetDouble(POSITION_PRICE_OPEN)*volume;
+      totalVolume+=volume;
+   }
+
+   if(mixedDirections || direction==0 || totalVolume<=0.0)
+   {
+      MG_DeleteTakeProfitLines();
+      if(mixedDirections)
+         Print("Manual Grid TP: mixed BUY/SELL positions detected; automatic TP is suspended for safety.");
+      return;
+   }
+
+   double averagePrice=weightedPrice/totalVolume;
+   double targetPrice=averagePrice+(direction>0 ? 1.0 : -1.0)*MG_TP_DISTANCE_POINTS*_Point;
+   targetPrice=NormalizeDouble(targetPrice,_Digits);
+
+   string activeLine=(direction>0 ? "MG_TP_BUY" : "MG_TP_SELL");
+   string inactiveLine=(direction>0 ? "MG_TP_SELL" : "MG_TP_BUY");
+   if(ObjectFind(0,inactiveLine)>=0) ObjectDelete(0,inactiveLine);
+
+   if(ObjectFind(0,activeLine)<0)
+   {
+      if(!ObjectCreate(0,activeLine,OBJ_HLINE,0,0,targetPrice))
+      {
+         Print("Manual Grid TP: failed to create target line. Error=",GetLastError());
+         return;
+      }
+      ObjectSetInteger(0,activeLine,OBJPROP_COLOR,clrGreenYellow);
+      ObjectSetInteger(0,activeLine,OBJPROP_STYLE,STYLE_DASH);
+      ObjectSetInteger(0,activeLine,OBJPROP_WIDTH,1);
+      ObjectSetInteger(0,activeLine,OBJPROP_SELECTABLE,false);
+      ObjectSetInteger(0,activeLine,OBJPROP_HIDDEN,true);
+      ObjectSetString(0,activeLine,OBJPROP_TEXT,(direction>0 ? "Manual Grid BUY TP" : "Manual Grid SELL TP"));
+   }
+   else
+   {
+      ObjectSetDouble(0,activeLine,OBJPROP_PRICE,targetPrice);
+   }
+
+   MqlTick tick;
+   if(!SymbolInfoTick(_Symbol,tick)) return;
+
+   if(direction>0 && tick.bid>=targetPrice)
+   {
+      Print("Manual Grid TP reached for BUY. Closing only Manual Grid positions. Target=",
+            DoubleToString(targetPrice,_Digits));
+      MG_CloseGrid();
+      MG_DeleteTakeProfitLines();
+   }
+   else if(direction<0 && tick.ask<=targetPrice)
+   {
+      Print("Manual Grid TP reached for SELL. Closing only Manual Grid positions. Target=",
+            DoubleToString(targetPrice,_Digits));
+      MG_CloseGrid();
+      MG_DeleteTakeProfitLines();
+   }
+}
+
 void MG_CloseGrid()
 {
    if(!MG_IsHedgingAccount())
@@ -1031,6 +1128,9 @@ string NQREXSelectedTargetName()
 
 void OnTick()
   {
+#ifdef NQREX_MANUAL_GRID_ENABLED
+   MG_UpdateTakeProfit();
+#endif
 //---
    Kia64UpdateSessionObserver();
    KiaXAMUpdateCycleObserver();
