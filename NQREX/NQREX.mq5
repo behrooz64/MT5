@@ -555,7 +555,7 @@ string MG_StartLotStorageKey()
 {
    uint symbolHash=2166136261;
    for(int i=0;i<StringLen(_Symbol);i++) symbolHash=(symbolHash^(uint)StringGetCharacter(_Symbol,i))*16777619;
-   string login=LongToString(AccountInfoInteger(ACCOUNT_LOGIN));
+   string login=StringFormat("%I64d",AccountInfoInteger(ACCOUNT_LOGIN));
    string magic=IntegerToString((int)(MG_MagicNumber%2147483647));
    return "NQMG_START_"+login+"_"+magic+"_"+IntegerToString((int)symbolHash);
 }
