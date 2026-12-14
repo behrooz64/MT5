@@ -497,6 +497,8 @@ string MG_IncrementText = "0.02";
 #define MG_BUY_BUTTON   "MG_START_BUY"
 #define MG_SELL_BUTTON  "MG_START_SELL"
 #define MG_CLOSE_BUTTON "MG_CLOSE_GRID"
+#define MG_INCREMENT_MINUS_BUTTON "MG_INCREMENT_MINUS"
+#define MG_INCREMENT_PLUS_BUTTON  "MG_INCREMENT_PLUS"
 
 bool MG_IsHedgingAccount()
 {
@@ -544,6 +546,43 @@ bool MG_ValidVolume(double volume)
    if(step<=0.0 || volume<minLot-1e-8 || volume>maxLot+1e-8) return false;
    double aligned=MG_NormalizeVolume(volume);
    return (MathAbs(aligned-volume)<=MathMax(1e-8,step*1e-6));
+}
+
+bool MG_AdjustIncrement(int adjustment)
+{
+   if(adjustment==0) return false;
+   double step=SymbolInfoDouble(_Symbol,SYMBOL_VOLUME_STEP);
+   if(step<=0.0) return false;
+   string currentText=MG_IncrementText;
+   if(ObjectFind(0,"MG_INCREMENT_EDIT")>=0)
+   {
+      string editText=ObjectGetString(0,"MG_INCREMENT_EDIT",OBJPROP_TEXT);
+      if(StringLen(editText)>0) currentText=editText;
+   }
+   double currentValue=StringToDouble(currentText);
+   if(currentValue<=0.0)
+   {
+      Print("Manual Grid: current lot increase is invalid; enter a positive value first.");
+      return false;
+   }
+   double newValue=MG_NormalizeVolume(currentValue+(adjustment*step));
+   if(newValue<=0.0 || !MG_ValidVolume(newValue))
+   {
+      Print("Manual Grid: lot increase must remain positive and aligned to the symbol volume step.");
+      return false;
+   }
+   int digits=0;
+   double scaledStep=step;
+   while(digits<8 && MathAbs(scaledStep-MathRound(scaledStep))>1e-8)
+   {
+      scaledStep*=10.0;
+      digits++;
+   }
+   MG_IncrementText=DoubleToString(newValue,digits);
+   if(ObjectFind(0,"MG_INCREMENT_EDIT")>=0)
+      ObjectSetString(0,"MG_INCREMENT_EDIT",OBJPROP_TEXT,MG_IncrementText);
+   ChartRedraw(0);
+   return true;
 }
 
 bool MG_OpenLevel(int requestedDirection)
@@ -783,6 +822,8 @@ void MG_DeletePanelControls()
    ObjectDelete(0,MG_BUY_BUTTON);
    ObjectDelete(0,MG_SELL_BUTTON);
    ObjectDelete(0,MG_CLOSE_BUTTON);
+   ObjectDelete(0,MG_INCREMENT_MINUS_BUTTON);
+   ObjectDelete(0,MG_INCREMENT_PLUS_BUTTON);
    ObjectDelete(0,"MG_CARD_BG");
    ObjectDelete(0,"MG_CARD_ACCENT");
    ObjectDelete(0,"MG_CARD_TITLE");
@@ -804,21 +845,25 @@ void MG_CreatePanelCard(int x,int y,int w,int h)
    int buttonH=MathMax(18,NQScaleY(22));
    int buttonW=MathMax(1,(w-2*gap)/3);
    NQCreateButton(MG_BUY_BUTTON,x,buttonY,buttonW,buttonH,"START BUY",
-                  clrWhite,C'34,112,78',C'34,112,78',NQScaleFont(6));
+                  clrWhite,C'24,78,55',C'24,78,55',NQScaleFont(6));
    NQCreateButton(MG_SELL_BUTTON,x+buttonW+gap,buttonY,buttonW,buttonH,"START SELL",
-                  clrWhite,C'142,47,62',C'142,47,62',NQScaleFont(6));
+                  clrWhite,C'99,33,43',C'99,33,43',NQScaleFont(6));
    NQCreateButton(MG_CLOSE_BUTTON,x+2*(buttonW+gap),buttonY,
-                  w-2*(buttonW+gap),buttonH,"CLOSE MANUAL GRID",
-                  clrWhite,C'70,70,78',C'70,70,78',NQScaleFont(5));
+                  w-2*(buttonW+gap),buttonH,"CLOSE GRID",
+                  clrWhite,C'49,49,55',C'49,49,55',NQScaleFont(5));
 
    NQCreateLabel("MG_INCREMENT_LABEL",x+NQScaleX(12),y+NQScaleY(56),
                  "LOT INCREASE / LEVEL",NQScaleFont(5),NQ_MUTED,false);
    if(ObjectCreate(0,"MG_INCREMENT_EDIT",OBJ_EDIT,0,0,0))
    {
-      int editW=NQScaleX(94), editH=MathMax(18,NQScaleY(20));
+      int editW=NQScaleX(60), editH=MathMax(18,NQScaleY(20));
+      int stepButtonW=NQScaleX(15), stepGap=NQScaleX(3);
+      int controlsW=editW+2*stepButtonW+2*stepGap;
+      int controlsX=x+w-NQScaleX(12)-controlsW;
+      int controlsY=y+NQScaleY(52);
       ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_CORNER,CORNER_LEFT_UPPER);
-      ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_XDISTANCE,x+w-NQScaleX(12)-editW);
-      ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_YDISTANCE,y+NQScaleY(52));
+      ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_XDISTANCE,controlsX+stepButtonW+stepGap);
+      ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_YDISTANCE,controlsY);
       ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_XSIZE,editW);
       ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_YSIZE,editH);
       ObjectSetString(0,"MG_INCREMENT_EDIT",OBJPROP_TEXT,MG_IncrementText);
@@ -833,6 +878,11 @@ void MG_CreatePanelCard(int x,int y,int w,int h)
       ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_HIDDEN,true);
       ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_BACK,false);
       ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_ZORDER,1002);
+      NQCreateButton(MG_INCREMENT_MINUS_BUTTON,controlsX,controlsY,
+                     stepButtonW,editH,"-",clrWhite,C'62,55,78',C'62,55,78',NQScaleFont(7));
+      NQCreateButton(MG_INCREMENT_PLUS_BUTTON,
+                     controlsX+stepButtonW+stepGap+editW+stepGap,controlsY,
+                     stepButtonW,editH,"+",clrWhite,C'62,55,78',C'62,55,78',NQScaleFont(7));
    }
    ChartRedraw(0);
 }
@@ -863,6 +913,16 @@ void MG_HandleChartEvent(const int id,const string &sparam)
       ObjectSetInteger(0,MG_CLOSE_BUTTON,OBJPROP_STATE,false);
       MG_CloseGrid();
       ChartRedraw(0);
+   }
+   else if(sparam==MG_INCREMENT_MINUS_BUTTON)
+   {
+      ObjectSetInteger(0,MG_INCREMENT_MINUS_BUTTON,OBJPROP_STATE,false);
+      MG_AdjustIncrement(-1);
+   }
+   else if(sparam==MG_INCREMENT_PLUS_BUTTON)
+   {
+      ObjectSetInteger(0,MG_INCREMENT_PLUS_BUTTON,OBJPROP_STATE,false);
+      MG_AdjustIncrement(1);
    }
 }
 
@@ -1012,14 +1072,18 @@ void OnChartEvent(const int id,
    // Consistent hover feedback for PLAY, PAUSE and CLOSE ALL.
    if(id == CHARTEVENT_MOUSE_MOVE)
    {
-      string buttonNames[6]={"NQ_ZoomIn","NQ_ZoomOut","NQ_Minimize","NQ_Play","NQ_Pause","NQ_CloseAll"};
-      color normalColors[6]={C'48,43,62',C'48,43,62',C'48,43,62',C'34,112,78',C'151,105,35',C'142,47,62'};
-      color hoverColors[6]={C'91,70,135',C'91,70,135',C'91,70,135',C'45,145,100',C'185,130,45',C'180,65,80'};
+      string buttonNames[11]={"NQ_ZoomIn","NQ_ZoomOut","NQ_Minimize","NQ_Play","NQ_Pause","NQ_CloseAll",
+                              MG_BUY_BUTTON,MG_SELL_BUTTON,MG_CLOSE_BUTTON,
+                              MG_INCREMENT_MINUS_BUTTON,MG_INCREMENT_PLUS_BUTTON};
+      color normalColors[11]={C'48,43,62',C'48,43,62',C'48,43,62',C'34,112,78',C'151,105,35',C'142,47,62',
+                              C'24,78,55',C'99,33,43',C'49,49,55',C'62,55,78',C'62,55,78'};
+      color hoverColors[11]={C'91,70,135',C'91,70,135',C'91,70,135',C'45,145,100',C'185,130,45',C'180,65,80',
+                             C'43,105,78',C'130,56,66',C'78,70,91',C'104,88,133',C'104,88,133'};
       int mouseX=(int)lparam;
       int mouseY=(int)dparam;
       bool changed=false;
 
-      for(int i=0;i<6;i++)
+      for(int i=0;i<11;i++)
       {
          if(ObjectFind(0,buttonNames[i]) < 0)
             continue;
