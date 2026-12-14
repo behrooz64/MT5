@@ -488,7 +488,7 @@ ENUM_ORDER_TYPE OP_SELL = ORDER_TYPE_SELL;
 #define NQREX_MANUAL_GRID_ENABLED
 
 input double MG_InitialLot = 0.01;       // User-selected first manual-grid lot
-input ulong  MG_MagicNumber = 839801;    // Must remain different from the EA MagicNumber
+const ulong MG_MagicNumber = 839801;    // Internal Manual Grid identifier; keep different from the EA MagicNumber
 
 CTrade MG_Trade;
 double MG_InternalProfit = 0.0;
