@@ -773,7 +773,7 @@ void MG_CloseGrid()
    if(failures==0) Print("Manual Grid: close request completed for matching manual-grid positions only.");
 }
 
-remove obsolete detached button helpervoid MG_DeletePanelControls()
+void MG_DeletePanelControls()
 {
    if(ObjectFind(0,"MG_INCREMENT_EDIT")>=0)
    {
