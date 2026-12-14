@@ -1113,6 +1113,9 @@ void OnChartEvent(const int id,
                   const double &dparam,
                   const string &sparam)
 {
+   // Track a left-button press target for Manual Grid pressed-border feedback.
+   static string pressedManualButton="";
+   static bool leftMouseWasDown=false;
 #ifdef NQREX_MANUAL_GRID_ENABLED
    MG_HandleChartEvent(id,sparam);
 #endif
@@ -1130,7 +1133,7 @@ void OnChartEvent(const int id,
       return;
    }
 
-   // Consistent hover feedback for PLAY, PAUSE and CLOSE ALL.
+   // Hover feedback plus a distinct pressed border for Manual Grid controls only.
    if(id == CHARTEVENT_MOUSE_MOVE)
    {
       string buttonNames[13]={"NQ_ZoomIn","NQ_ZoomOut","NQ_Minimize","NQ_Play","NQ_Pause","NQ_CloseAll",
@@ -1143,7 +1146,31 @@ void OnChartEvent(const int id,
                              C'43,105,78',C'130,56,66',C'78,70,91',C'104,88,133',C'104,88,133',C'104,88,133',C'104,88,133'};
       int mouseX=(int)lparam;
       int mouseY=(int)dparam;
+      uint mouseState=(uint)StringToInteger(sparam);
+      bool leftMouseDown=((mouseState&1)!=0);
       bool changed=false;
+
+      if(leftMouseDown && !leftMouseWasDown)
+      {
+         pressedManualButton="";
+         for(int i=6;i<13;i++)
+         {
+            if(ObjectFind(0,buttonNames[i])<0)
+               continue;
+            int bx=(int)ObjectGetInteger(0,buttonNames[i],OBJPROP_XDISTANCE);
+            int by=(int)ObjectGetInteger(0,buttonNames[i],OBJPROP_YDISTANCE);
+            int bw=(int)ObjectGetInteger(0,buttonNames[i],OBJPROP_XSIZE);
+            int bh=(int)ObjectGetInteger(0,buttonNames[i],OBJPROP_YSIZE);
+            if(mouseX>=bx && mouseX<bx+bw && mouseY>=by && mouseY<by+bh)
+            {
+               pressedManualButton=buttonNames[i];
+               break;
+            }
+         }
+      }
+      if(!leftMouseDown)
+         pressedManualButton="";
+      leftMouseWasDown=leftMouseDown;
 
       for(int i=0;i<13;i++)
       {
@@ -1158,11 +1185,19 @@ void OnChartEvent(const int id,
                          mouseY>=buttonY && mouseY<buttonY+buttonH);
 
          color buttonColor=isHovered ? hoverColors[i] : normalColors[i];
+         bool isManualPressed=(i>=6 && buttonNames[i]==pressedManualButton && isHovered && leftMouseDown);
+         color borderColor=isManualPressed ? C'235,225,255' : buttonColor;
+
          color currentColor=(color)ObjectGetInteger(0,buttonNames[i],OBJPROP_BGCOLOR);
+         color currentBorder=(color)ObjectGetInteger(0,buttonNames[i],OBJPROP_BORDER_COLOR);
          if(currentColor!=buttonColor)
          {
             ObjectSetInteger(0,buttonNames[i],OBJPROP_BGCOLOR,buttonColor);
-            ObjectSetInteger(0,buttonNames[i],OBJPROP_BORDER_COLOR,buttonColor);
+            changed=true;
+         }
+         if(currentBorder!=borderColor)
+         {
+            ObjectSetInteger(0,buttonNames[i],OBJPROP_BORDER_COLOR,borderColor);
             changed=true;
          }
       }
