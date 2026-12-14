@@ -480,6 +480,247 @@ ENUM_ORDER_TYPE OP_SELL = ORDER_TYPE_SELL;
 
 
 
+//+------------------------------------------------------------------+
+//| MANUAL GRID MODULE - BEGIN                                       |
+//| Isolated manual grid. Disable by commenting this entire section  |
+//| and the guarded event-hook blocks marked MG MODULE HOOK.          |
+//+------------------------------------------------------------------+
+#define NQREX_MANUAL_GRID_ENABLED
+
+input double MG_InitialLot = 0.01;       // User-selected first manual-grid lot
+input ulong  MG_MagicNumber = 839801;    // Must remain different from the EA MagicNumber
+
+CTrade MG_Trade;
+double MG_InternalProfit = 0.0;
+
+#define MG_BUY_BUTTON   "MG_START_BUY"
+#define MG_SELL_BUTTON  "MG_START_SELL"
+#define MG_CLOSE_BUTTON "MG_CLOSE_GRID"
+
+bool MG_IsHedgingAccount()
+{
+   return (AccountInfoInteger(ACCOUNT_MARGIN_MODE)==ACCOUNT_MARGIN_MODE_RETAIL_HEDGING);
+}
+
+bool MG_GetState(int &direction,double &largestLot,int &count)
+{
+   direction=0;
+   largestLot=0.0;
+   count=0;
+   for(int i=PositionsTotal()-1;i>=0;i--)
+   {
+      ulong ticket=PositionGetTicket(i);
+      if(ticket==0) continue;
+      if(PositionGetString(POSITION_SYMBOL)!=_Symbol) continue;
+      if((ulong)PositionGetInteger(POSITION_MAGIC)!=MG_MagicNumber) continue;
+
+      ENUM_POSITION_TYPE type=(ENUM_POSITION_TYPE)PositionGetInteger(POSITION_TYPE);
+      int currentDirection=(type==POSITION_TYPE_BUY ? 1 : -1);
+      if(direction!=0 && direction!=currentDirection)
+      {
+         Print("Manual Grid: mixed directions detected for its Magic Number; new entries are blocked.");
+         return false;
+      }
+      direction=currentDirection;
+      largestLot=MathMax(largestLot,PositionGetDouble(POSITION_VOLUME));
+      count++;
+   }
+   return true;
+}
+
+double MG_NormalizeVolume(double volume)
+{
+   double step=SymbolInfoDouble(_Symbol,SYMBOL_VOLUME_STEP);
+   if(step<=0.0) return 0.0;
+   return NormalizeDouble(MathRound(volume/step)*step,8);
+}
+
+bool MG_ValidVolume(double volume)
+{
+   double minLot=SymbolInfoDouble(_Symbol,SYMBOL_VOLUME_MIN);
+   double maxLot=SymbolInfoDouble(_Symbol,SYMBOL_VOLUME_MAX);
+   double step=SymbolInfoDouble(_Symbol,SYMBOL_VOLUME_STEP);
+   if(step<=0.0 || volume<minLot-1e-8 || volume>maxLot+1e-8) return false;
+   double aligned=MG_NormalizeVolume(volume);
+   return (MathAbs(aligned-volume)<=MathMax(1e-8,step*1e-6));
+}
+
+bool MG_OpenLevel(int requestedDirection)
+{
+   if(!MG_IsHedgingAccount())
+   {
+      Print("Manual Grid: a Hedging account is required. Netting accounts are not supported.");
+      return false;
+   }
+   if(MG_MagicNumber==0 || MG_MagicNumber==(ulong)MagicNumber)
+   {
+      Print("Manual Grid: its Magic Number must be non-zero and different from the main EA Magic Number.");
+      return false;
+   }
+
+   int activeDirection=0,count=0;
+   double largestLot=0.0;
+   if(!MG_GetState(activeDirection,largestLot,count)) return false;
+   if(count>0 && activeDirection!=requestedDirection)
+   {
+      Print("Manual Grid: opposite direction is blocked until the active manual grid is closed.");
+      return false;
+   }
+
+   double requestedLot=(count==0 ? MG_InitialLot : largestLot*2.0);
+   double volume=MG_NormalizeVolume(requestedLot);
+   if(!MG_ValidVolume(volume))
+   {
+      Print("Manual Grid: requested volume is outside the symbol limits or is not aligned to the volume step. Requested=",DoubleToString(requestedLot,8));
+      return false;
+   }
+
+   MqlTick tick;
+   if(!SymbolInfoTick(_Symbol,tick) || tick.ask<=0.0 || tick.bid<=0.0)
+   {
+      Print("Manual Grid: current market prices are unavailable.");
+      return false;
+   }
+
+   MG_Trade.SetExpertMagicNumber(MG_MagicNumber);
+   MG_Trade.SetTypeFillingBySymbol(_Symbol);
+   MG_Trade.SetAsyncMode(false);
+
+   bool sent=false;
+   if(requestedDirection>0)
+      sent=MG_Trade.Buy(volume,_Symbol,0.0,0.0,0.0,"NQREX Manual Grid BUY");
+   else
+      sent=MG_Trade.Sell(volume,_Symbol,0.0,0.0,0.0,"NQREX Manual Grid SELL");
+
+   uint retcode=MG_Trade.ResultRetcode();
+   if(!sent || (retcode!=TRADE_RETCODE_DONE && retcode!=TRADE_RETCODE_DONE_PARTIAL && retcode!=TRADE_RETCODE_PLACED))
+   {
+      Print("Manual Grid: order failed. Retcode=",retcode," ",MG_Trade.ResultRetcodeDescription());
+      return false;
+   }
+   Print("Manual Grid: level opened. Direction=",(requestedDirection>0 ? "BUY" : "SELL"),
+         ", volume=",DoubleToString(volume,8),", price=",DoubleToString(MG_Trade.ResultPrice(),_Digits));
+   return true;
+}
+
+double MG_TotalProfit()
+{
+   double total=0.0;
+   for(int i=PositionsTotal()-1;i>=0;i--)
+   {
+      ulong ticket=PositionGetTicket(i);
+      if(ticket==0) continue;
+      if(PositionGetString(POSITION_SYMBOL)!=_Symbol) continue;
+      if((ulong)PositionGetInteger(POSITION_MAGIC)!=MG_MagicNumber) continue;
+
+      total+=PositionGetDouble(POSITION_PROFIT)+PositionGetDouble(POSITION_SWAP);
+      ulong positionId=(ulong)PositionGetInteger(POSITION_IDENTIFIER);
+      if(positionId>0 && HistorySelectByPosition(positionId))
+      {
+         int deals=HistoryDealsTotal();
+         for(int d=0;d<deals;d++)
+         {
+            ulong deal=HistoryDealGetTicket(d);
+            if(deal>0)
+               total+=HistoryDealGetDouble(deal,DEAL_COMMISSION);
+         }
+      }
+   }
+   return total;
+}
+
+void MG_CloseGrid()
+{
+   if(!MG_IsHedgingAccount())
+   {
+      Print("Manual Grid: close operation requires a Hedging account; no account-wide close was attempted.");
+      return;
+   }
+
+   MG_Trade.SetExpertMagicNumber(MG_MagicNumber);
+   MG_Trade.SetTypeFillingBySymbol(_Symbol);
+   MG_Trade.SetAsyncMode(false);
+   int failures=0;
+
+   for(int i=PositionsTotal()-1;i>=0;i--)
+   {
+      ulong ticket=PositionGetTicket(i);
+      if(ticket==0) continue;
+      if(PositionGetString(POSITION_SYMBOL)!=_Symbol) continue;
+      if((ulong)PositionGetInteger(POSITION_MAGIC)!=MG_MagicNumber) continue;
+
+      if(!MG_Trade.PositionClose(ticket))
+      {
+         failures++;
+         Print("Manual Grid: failed to close ticket ",ticket,". Retcode=",MG_Trade.ResultRetcode(),
+               " ",MG_Trade.ResultRetcodeDescription());
+      }
+   }
+   if(failures==0) Print("Manual Grid: close request completed for matching manual-grid positions only.");
+}
+
+bool MG_CreateButton(string name,string caption,int y,color background)
+{
+   if(ObjectFind(0,name)>=0) ObjectDelete(0,name);
+   if(!ObjectCreate(0,name,OBJ_BUTTON,0,0,0)) return false;
+   ObjectSetInteger(0,name,OBJPROP_CORNER,CORNER_RIGHT_LOWER);
+   ObjectSetInteger(0,name,OBJPROP_XDISTANCE,18);
+   ObjectSetInteger(0,name,OBJPROP_YDISTANCE,y);
+   ObjectSetInteger(0,name,OBJPROP_XSIZE,158);
+   ObjectSetInteger(0,name,OBJPROP_YSIZE,27);
+   ObjectSetString(0,name,OBJPROP_TEXT,caption);
+   ObjectSetString(0,name,OBJPROP_FONT,"Tahoma");
+   ObjectSetInteger(0,name,OBJPROP_FONTSIZE,9);
+   ObjectSetInteger(0,name,OBJPROP_COLOR,clrWhite);
+   ObjectSetInteger(0,name,OBJPROP_BGCOLOR,background);
+   ObjectSetInteger(0,name,OBJPROP_BORDER_COLOR,background);
+   ObjectSetInteger(0,name,OBJPROP_STATE,false);
+   ObjectSetInteger(0,name,OBJPROP_BACK,false);
+   ObjectSetInteger(0,name,OBJPROP_SELECTABLE,true);
+   ObjectSetInteger(0,name,OBJPROP_HIDDEN,true);
+   ObjectSetInteger(0,name,OBJPROP_ZORDER,1001);
+   return true;
+}
+
+void MG_CreateButtons()
+{
+   MG_CreateButton(MG_BUY_BUTTON,"START BUY",18,C'34,112,78');
+   MG_CreateButton(MG_SELL_BUTTON,"START SELL",50,C'142,47,62');
+   MG_CreateButton(MG_CLOSE_BUTTON,"CLOSE MANUAL GRID",82,C'70,70,78');
+   ChartRedraw(0);
+}
+
+void MG_HandleChartEvent(const int id,const string &sparam)
+{
+   if(id!=CHARTEVENT_OBJECT_CLICK) return;
+   if(sparam==MG_BUY_BUTTON)
+   {
+      ObjectSetInteger(0,MG_BUY_BUTTON,OBJPROP_STATE,false);
+      MG_OpenLevel(1);
+      ChartRedraw(0);
+   }
+   else if(sparam==MG_SELL_BUTTON)
+   {
+      ObjectSetInteger(0,MG_SELL_BUTTON,OBJPROP_STATE,false);
+      MG_OpenLevel(-1);
+      ChartRedraw(0);
+   }
+   else if(sparam==MG_CLOSE_BUTTON)
+   {
+      ObjectSetInteger(0,MG_CLOSE_BUTTON,OBJPROP_STATE,false);
+      MG_CloseGrid();
+      ChartRedraw(0);
+   }
+}
+
+void MG_Cleanup()
+{
+   ObjectsDeleteAll(0,"MG_");
+}
+//+------------------------------------------------------------------+
+//| MANUAL GRID MODULE - END                                         |
+//+------------------------------------------------------------------+
+
 int OnInit()
   {
 // Enable mouse movement events for the CLOSE ALL hover effect.
@@ -582,6 +823,9 @@ TakeTargetSell = TakeTarget;
 
 // Start the responsive panel watcher only after successful initialization.
    EventSetTimer(2);
+#ifdef NQREX_MANUAL_GRID_ENABLED
+   MG_CreateButtons();
+#endif
 //---
    return(INIT_SUCCEEDED);
   }
@@ -598,6 +842,9 @@ void OnChartEvent(const int id,
                   const double &dparam,
                   const string &sparam)
 {
+#ifdef NQREX_MANUAL_GRID_ENABLED
+   MG_HandleChartEvent(id,sparam);
+#endif
    if(id == CHARTEVENT_CHART_CHANGE)
    {
       // Keep the existing M1 restriction, then adapt the dashboard to chart changes.
@@ -728,6 +975,9 @@ void OnChartEvent(const int id,
 // Re-check DPI and chart dimensions even when no new market tick arrives.
 void OnTimer()
 {
+#ifdef NQREX_MANUAL_GRID_ENABLED
+   MG_InternalProfit=MG_TotalProfit();
+#endif
    NQRefreshAutoLayout();
 }
 
@@ -736,6 +986,9 @@ void OnTimer()
 //+------------------------------------------------------------------+
 void OnDeinit(const int reason)
   {
+#ifdef NQREX_MANUAL_GRID_ENABLED
+MG_Cleanup();
+#endif
 EventKillTimer();
 ObjectsDeleteAll(0,-1,OBJ_BUTTON);
 ObjectsDeleteAll(0,-1,OBJ_LABEL);
