@@ -492,6 +492,7 @@ input ulong  MG_MagicNumber = 839801;    // Must remain different from the EA Ma
 
 CTrade MG_Trade;
 double MG_InternalProfit = 0.0;
+string MG_IncrementText = "0.02";
 
 #define MG_BUY_BUTTON   "MG_START_BUY"
 #define MG_SELL_BUTTON  "MG_START_SELL"
@@ -795,48 +796,78 @@ bool MG_CreateButton(string name,string caption,int y,color background)
    return true;
 }
 
-void MG_CreateButtons()
+void MG_DeletePanelControls()
 {
-   MG_CreateButton(MG_BUY_BUTTON,"START BUY",18,C'34,112,78');
-   MG_CreateButton(MG_SELL_BUTTON,"START SELL",50,C'142,47,62');
-   MG_CreateButton(MG_CLOSE_BUTTON,"CLOSE MANUAL GRID",82,C'70,70,78');
+   if(ObjectFind(0,"MG_INCREMENT_EDIT")>=0)
+   {
+      string currentText=ObjectGetString(0,"MG_INCREMENT_EDIT",OBJPROP_TEXT);
+      if(StringLen(currentText)>0) MG_IncrementText=currentText;
+   }
+   ObjectDelete(0,MG_BUY_BUTTON);
+   ObjectDelete(0,MG_SELL_BUTTON);
+   ObjectDelete(0,MG_CLOSE_BUTTON);
+   ObjectDelete(0,"MG_CARD_BG");
+   ObjectDelete(0,"MG_CARD_ACCENT");
+   ObjectDelete(0,"MG_CARD_TITLE");
+   ObjectDelete(0,"MG_INCREMENT_LABEL");
+   ObjectDelete(0,"MG_INCREMENT_EDIT");
+}
 
-   // Editable fixed lot increase used only for subsequent Manual Grid levels.
-   if(ObjectFind(0,"MG_INCREMENT_LABEL")>=0) ObjectDelete(0,"MG_INCREMENT_LABEL");
-   ObjectCreate(0,"MG_INCREMENT_LABEL",OBJ_LABEL,0,0,0);
-   ObjectSetInteger(0,"MG_INCREMENT_LABEL",OBJPROP_CORNER,CORNER_RIGHT_LOWER);
-   ObjectSetInteger(0,"MG_INCREMENT_LABEL",OBJPROP_XDISTANCE,18);
-   ObjectSetInteger(0,"MG_INCREMENT_LABEL",OBJPROP_YDISTANCE,114);
-   ObjectSetString(0,"MG_INCREMENT_LABEL",OBJPROP_TEXT,"LOT INCREASE / LEVEL");
-   ObjectSetString(0,"MG_INCREMENT_LABEL",OBJPROP_FONT,"Tahoma");
-   ObjectSetInteger(0,"MG_INCREMENT_LABEL",OBJPROP_FONTSIZE,8);
-   ObjectSetInteger(0,"MG_INCREMENT_LABEL",OBJPROP_COLOR,clrWhite);
-   ObjectSetInteger(0,"MG_INCREMENT_LABEL",OBJPROP_SELECTABLE,false);
-   ObjectSetInteger(0,"MG_INCREMENT_LABEL",OBJPROP_HIDDEN,true);
+void MG_CreatePanelCard(int x,int y,int w,int h)
+{
+   MG_DeletePanelControls();
+   NQCreateRect("MG_CARD_BG",x,y,w,h,NQ_CARD,NQ_BORDER);
+   NQCreateRect("MG_CARD_ACCENT",x,y,w,MathMax(1,NQScaleY(2)),NQ_PURPLE,NQ_PURPLE);
+   ObjectSetInteger(0,"MG_CARD_ACCENT",OBJPROP_ZORDER,2);
+   NQCreateLabel("MG_CARD_TITLE",x+NQScaleX(12),y+NQScaleY(7),
+                 "MANUAL GRID",NQScaleFont(6),NQ_PURPLE,true);
 
-   if(ObjectFind(0,"MG_INCREMENT_EDIT")>=0) ObjectDelete(0,"MG_INCREMENT_EDIT");
-   ObjectCreate(0,"MG_INCREMENT_EDIT",OBJ_EDIT,0,0,0);
-   ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_CORNER,CORNER_RIGHT_LOWER);
-   ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_XDISTANCE,18);
-   ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_YDISTANCE,132);
-   ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_XSIZE,158);
-   ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_YSIZE,22);
-   ObjectSetString(0,"MG_INCREMENT_EDIT",OBJPROP_TEXT,"0.02");
-   ObjectSetString(0,"MG_INCREMENT_EDIT",OBJPROP_FONT,"Tahoma");
-   ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_FONTSIZE,9);
-   ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_COLOR,clrBlack);
-   ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_BGCOLOR,clrWhite);
-   ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_BORDER_COLOR,clrSilver);
-   ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_ALIGN,ALIGN_CENTER);
-   ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_READONLY,false);
-   ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_SELECTABLE,true);
-   ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_HIDDEN,true);
-   ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_ZORDER,1002);
+   int gap=NQScaleX(6);
+   int buttonY=y+NQScaleY(25);
+   int buttonH=MathMax(18,NQScaleY(22));
+   int buttonW=MathMax(1,(w-2*gap)/3);
+   NQCreateButton(MG_BUY_BUTTON,x,buttonY,buttonW,buttonH,"START BUY",
+                  clrWhite,C'34,112,78',C'34,112,78',NQScaleFont(6));
+   NQCreateButton(MG_SELL_BUTTON,x+buttonW+gap,buttonY,buttonW,buttonH,"START SELL",
+                  clrWhite,C'142,47,62',C'142,47,62',NQScaleFont(6));
+   NQCreateButton(MG_CLOSE_BUTTON,x+2*(buttonW+gap),buttonY,
+                  w-2*(buttonW+gap),buttonH,"CLOSE MANUAL GRID",
+                  clrWhite,C'70,70,78',C'70,70,78',NQScaleFont(5));
+
+   NQCreateLabel("MG_INCREMENT_LABEL",x+NQScaleX(12),y+NQScaleY(56),
+                 "LOT INCREASE / LEVEL",NQScaleFont(5),NQ_MUTED,false);
+   if(ObjectCreate(0,"MG_INCREMENT_EDIT",OBJ_EDIT,0,0,0))
+   {
+      int editW=NQScaleX(94), editH=MathMax(18,NQScaleY(20));
+      ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_CORNER,CORNER_LEFT_UPPER);
+      ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_XDISTANCE,x+w-NQScaleX(12)-editW);
+      ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_YDISTANCE,y+NQScaleY(52));
+      ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_XSIZE,editW);
+      ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_YSIZE,editH);
+      ObjectSetString(0,"MG_INCREMENT_EDIT",OBJPROP_TEXT,MG_IncrementText);
+      ObjectSetString(0,"MG_INCREMENT_EDIT",OBJPROP_FONT,"Tahoma");
+      ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_FONTSIZE,NQScaleFont(7));
+      ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_COLOR,clrBlack);
+      ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_BGCOLOR,clrWhite);
+      ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_BORDER_COLOR,clrSilver);
+      ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_ALIGN,ALIGN_CENTER);
+      ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_READONLY,false);
+      ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_SELECTABLE,true);
+      ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_HIDDEN,true);
+      ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_BACK,false);
+      ObjectSetInteger(0,"MG_INCREMENT_EDIT",OBJPROP_ZORDER,1002);
+   }
    ChartRedraw(0);
 }
 
 void MG_HandleChartEvent(const int id,const string &sparam)
 {
+   if(id==CHARTEVENT_OBJECT_ENDEDIT && sparam=="MG_INCREMENT_EDIT")
+   {
+      string currentText=ObjectGetString(0,"MG_INCREMENT_EDIT",OBJPROP_TEXT);
+      if(StringLen(currentText)>0) MG_IncrementText=currentText;
+      return;
+   }
    if(id!=CHARTEVENT_OBJECT_CLICK) return;
    if(sparam==MG_BUY_BUTTON)
    {
@@ -969,7 +1000,6 @@ TakeTargetSell = TakeTarget;
 // Start the responsive panel watcher only after successful initialization.
    EventSetTimer(2);
 #ifdef NQREX_MANUAL_GRID_ENABLED
-   MG_CreateButtons();
 #endif
 //---
    return(INIT_SUCCEEDED);
@@ -5305,9 +5335,9 @@ double NQCalculateAutoScale()
 
    // Keep fit independent of the current zoom so zooming out is never cancelled.
    const double referenceZoom=0.95;
-   // Use Open's 320 x 424 design canvas while retaining NQREX's DPI detection.
+   // Fit the expanded 320 x 504 dashboard canvas while retaining DPI detection.
    double referenceWidth=320.0*referenceZoom*NQPanelDpiScale;
-   double referenceHeight=424.0*referenceZoom*NQPanelDpiScale;
+   double referenceHeight=504.0*referenceZoom*NQPanelDpiScale;
    double widthFit=(double)MathMax(1,(int)chartWidth-20)/referenceWidth;
    double heightFit=(double)MathMax(1,(int)chartHeight-20)/referenceHeight;
    double scale=MathMin(1.0,MathMin(widthFit,heightFit));
@@ -5755,12 +5785,12 @@ void NQCreatePanel()
    int px=(int)MathRound(LeftDistance*(NQPanelEffectiveScale/0.95));
    int py=(int)MathRound(TopDistance*(NQPanelEffectiveScale/0.95));
    int panelW=(int)MathRound(320.0*NQPanelEffectiveScale);
-   int panelH=(int)MathRound(424.0*NQPanelEffectiveScale);
+   int panelH=(int)MathRound(504.0*NQPanelEffectiveScale);
 
-   // Map NQREX's existing 420 x 516 layout coordinates onto Open's 320 x 424 canvas.
-   // Keep the existing DPI detector and responsive AutoScale behavior.
+   // Preserve the existing horizontal mapping and near-identical vertical scale.
+   // The added canvas height is reserved for the Manual Grid card and lower controls.
    NQPanelScaleX=(double)panelW/420.0;
-   NQPanelScaleY=(double)panelH/516.0;
+   NQPanelScaleY=(double)panelH/612.0;
    // Match font scaling to the tighter of the two mapped layout axes.
    // This keeps text proportional to the actual available card/row dimensions.
    NQPanelFontScale=MathMin(NQPanelScaleX,NQPanelScaleY);
@@ -5812,6 +5842,9 @@ void NQCreatePanel()
 
    if(NQPanelMinimized)
    {
+#ifdef NQREX_MANUAL_GRID_ENABLED
+      MG_DeletePanelControls();
+#endif
       // Preserve the complete header and symbol/timeframe row when collapsed.
       ObjectSetInteger(0,"NQ_Main",OBJPROP_YSIZE,NQScaleY(98));
       ObjectSetString(0,"NQ_MinimizeGlyph",OBJPROP_TEXT,"□");
@@ -5957,7 +5990,14 @@ void NQCreatePanel()
    NQCreateCenterTopLabel("NQ_AccountLossesLabel",accountCenter3,accountLabelY2,"Losses",NQScaleFont(5),NQ_MUTED,false);
    NQCreateCenterTopLabel("NQ_AccountLossesValue",accountCenter3,accountValueY2,"--",NQScaleFont(7),NQ_RED,true);
 
-   int btnY = accountY + accountH + NQScaleY(10);
+#ifdef NQREX_MANUAL_GRID_ENABLED
+   int manualGridY=accountY+accountH+NQScaleY(10);
+   int manualGridH=NQScaleY(82);
+   MG_CreatePanelCard(accountX,manualGridY,accountW,manualGridH);
+   int btnY=manualGridY+manualGridH+NQScaleY(10);
+#else
+   int btnY=accountY+accountH+NQScaleY(10);
+#endif
    int buttonGap=NQScaleX(6), buttonH=NQScaleY(28);
    int buttonW=(panelW-2*buttonGap)/3;
    NQCreateButton("NQ_Play",px,btnY,buttonW,buttonH,"▶ PLAY",C'226,255,239',C'34,112,78',C'34,112,78',NQScaleFont(7));
