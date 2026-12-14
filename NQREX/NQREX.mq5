@@ -560,13 +560,16 @@ bool MG_AdjustIncrement(int adjustment)
       if(StringLen(editText)>0) currentText=editText;
    }
    double currentValue=StringToDouble(currentText);
-   if(currentValue<=0.0)
+   double currentNormalized=MG_NormalizeVolume(currentValue);
+   double tolerance=MathMax(1e-8,step*1e-6);
+   if(currentValue<=0.0 || MathAbs(currentNormalized-currentValue)>tolerance)
    {
-      Print("Manual Grid: current lot increase is invalid; enter a positive value first.");
+      Print("Manual Grid: current lot increase must be positive and aligned to the symbol volume step.");
       return false;
    }
-   double newValue=MG_NormalizeVolume(currentValue+(adjustment*step));
-   if(newValue<=0.0 || !MG_ValidVolume(newValue))
+   double requestedValue=currentValue+(adjustment*step);
+   double newValue=MG_NormalizeVolume(requestedValue);
+   if(newValue<=0.0 || MathAbs(newValue-requestedValue)>tolerance)
    {
       Print("Manual Grid: lot increase must remain positive and aligned to the symbol volume step.");
       return false;
